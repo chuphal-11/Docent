@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets — never commit real keys
+.env
+
+# Local data & indexes
+data/
+chroma_db/
+main/chroma_db/
+
+# OS / editor cruft
+.DS_Store
+evaluation/
+tests/
+README.md
+src/rag/eval/
