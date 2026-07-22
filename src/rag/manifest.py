@@ -5,6 +5,7 @@ Tracks one entry per ingested document so the service can:
 * **dedup** — skip re-ingesting identical content (by content hash), and
 * **manage** — list what's indexed and delete a document by id.
 
+
 The manifest is intentionally simple (single JSON file guarded by a lock);
 it is the source of truth for *metadata about* documents, while Chroma and the
 docstore hold the actual chunks.

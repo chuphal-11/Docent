@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # --- Secrets / external services ---
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
     groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
+    # A smaller/faster model for the RAGAS judge — the eval makes many calls, so a
+    # high-throughput model avoids Groq rate-limit backoffs (and cuts eval time).
+    eval_judge_model: str = Field(default="llama-3.1-8b-instant", alias="EVAL_JUDGE_MODEL")
 
     # --- Embeddings (local, HuggingFace) ---
     embedding_model: str = Field(default="BAAI/bge-small-en-v1.5", alias="EMBEDDING_MODEL")
@@ -36,6 +39,13 @@ class Settings(BaseSettings):
 
     # --- Retrieval ---
     retrieval_k: int = Field(default=4, alias="RETRIEVAL_K")
+    # v4 Track B: retrieval quality.
+    retrieval_mode: str = Field(default="hybrid", alias="RETRIEVAL_MODE")  # "dense" | "hybrid"
+    rerank: bool = Field(default=True, alias="RERANK")
+    # How many candidates each retriever fetches before fusion/reranking.
+    fetch_k: int = Field(default=20, alias="FETCH_K")
+    # Ensemble weight for the dense retriever (BM25 gets 1 - dense_weight).
+    dense_weight: float = Field(default=0.6, alias="DENSE_WEIGHT")
 
     # --- Storage paths (under ./data, gitignored) ---
     data_dir: Path = Field(default=_REPO_ROOT / "data", alias="DATA_DIR")

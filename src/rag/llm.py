@@ -11,11 +11,17 @@ from rag.config import Settings
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = (
-    "You are a helpful assistant answering questions about the user's documents. "
-    "Use ONLY the provided context to answer. If the answer is not contained in the "
-    "context, say you don't know based on the provided documents. Be concise and "
-    "cite specific facts from the context."
+_SYSTEM_PROMPT = ("""You are answering from retrieved documents.
+
+        Do NOT summarize each retrieved chunk independently.
+
+        Instead:
+
+        1. Combine information from multiple retrieved chunks.
+        2. Explain relationships between concepts.
+        3. Describe workflows step-by-step when relevant.
+        4. Mention why each component exists.
+        5. If the question asks "how", produce a connected explanation rather than isolated facts."""
 )
 
 _PROMPT = ChatPromptTemplate.from_messages(

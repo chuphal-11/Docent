@@ -18,6 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from langchain_classic.retrievers import ContextualCompressionRetriever
 from langchain_core.documents import Document
 
 from rag import chunking, embeddings, llm, normalize, retriever, vectorstore
@@ -50,12 +51,32 @@ class RagPipeline:
         self._llm = llm.build_llm(settings)
         self._manifest = Manifest(settings.manifest_path)
 
+        # v4 Track B: query-time retriever (dense | hybrid, optional rerank).
+        # Rebuilt whenever the corpus changes because BM25 indexes the parents.
+        self._query_retriever = self._retriever
+        self._reranker = None
+        self._rebuild_query_retriever()
+
+    def _rebuild_query_retriever(self) -> None:
+        """(Re)assemble the query retriever from the current parent corpus."""
+        parent_docs = retriever.load_parent_documents(self._docstore)
+        self._query_retriever = retriever.build_query_retriever(
+            self.settings, self._retriever, parent_docs
+        )
+        # Keep a handle on the reranker so per-request k can adjust its top_n.
+        self._reranker = (
+            self._query_retriever.base_compressor
+            if isinstance(self._query_retriever, ContextualCompressionRetriever)
+            else None
+        )
+
     # ---------------------------------------------------------------- ingest
-    def ingest_file(self, file_path: str | Path) -> dict[str, Any]:
+    def ingest_file(self, file_path: str | Path, rebuild: bool = True) -> dict[str, Any]:
         """Parse, normalize, chunk, embed and store a single document.
 
         If a document with identical normalized content was already ingested,
-        it is skipped (dedup by content hash).
+        it is skipped (dedup by content hash). ``rebuild`` refreshes the hybrid
+        index afterwards; batch callers pass ``False`` and rebuild once at the end.
         """
         parsed = DocumentParser(file_path).parse()
         document = normalize.to_document(parsed)
@@ -88,6 +109,8 @@ class RagPipeline:
             n_children=n_children,
         )
         self._manifest.add(entry)
+        if rebuild:
+            self._rebuild_query_retriever()
         logger.info("Ingested %s (document_id=%s, child_chunks=%d)", entry.source, entry.document_id, n_children)
         return {
             "status": "ingested",
@@ -111,10 +134,12 @@ class RagPipeline:
         results = []
         for f in files:
             try:
-                results.append(self.ingest_file(f))
+                results.append(self.ingest_file(f, rebuild=False))
             except Exception as exc:  # noqa: BLE001 - keep going through the corpus
                 logger.exception("Failed to ingest %s", f)
                 results.append({"status": "error", "source": f.name, "error": str(exc)})
+        # Rebuild the hybrid index once for the whole batch.
+        self._rebuild_query_retriever()
         ingested = sum(1 for r in results if r.get("status") == "ingested")
         duplicates = sum(1 for r in results if r.get("status") == "duplicate")
         errors = sum(1 for r in results if r.get("status") == "error")
@@ -146,6 +171,7 @@ class RagPipeline:
         if parent_keys:
             self._docstore.mdelete(list(parent_keys))
         self._manifest.remove(document_id)
+        self._rebuild_query_retriever()
 
         logger.info(
             "Deleted document %s (%d child chunks, %d parent chunks)",
@@ -163,8 +189,15 @@ class RagPipeline:
 
     # -------------------------------------------------------------- query
     def _retrieve(self, question: str, k: int | None) -> list[Document]:
-        self._retriever.search_kwargs = {"k": k or self.settings.retrieval_k}
-        return self._retriever.invoke(question)
+        k = k or self.settings.retrieval_k
+        if self._reranker is not None:
+            # Reranker decides the final count; components fetch fetch_k candidates.
+            self._reranker.top_n = k
+        elif self._query_retriever is self._retriever:
+            # Dense-only, no rerank: control k directly on the parent retriever.
+            self._retriever.search_kwargs = {"k": k}
+        docs = self._query_retriever.invoke(question)
+        return docs[:k]
 
     @staticmethod
     def _citations(docs: list[Document]) -> list[dict[str, Any]]:
