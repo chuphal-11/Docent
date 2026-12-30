@@ -23,15 +23,10 @@ is versioned, and libraries and conversations can be shared.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    U[Upload] --> S[(Object storage)] & J[(Job queue)]
-    J --> W[Worker: parse → chunk → embed]
-    W --> PG[("Postgres<br/>pgvector + full-text")]
-    Q[Question] --> H["Hybrid retrieval<br/>BM25 + dense, RRF"]
-    PG -.-> H
-    H --> L[LLM] --> A[Streamed answer with citations]
-```
+![Docent high-level architecture: browser, Next.js on Vercel, FastAPI on Render, Supabase, Upstash and Groq, with the upload path (1–6) and the question path (A–F)](docs/architecture.svg)
+
+Follow the orange numbers for what happens to an uploaded file and the blue
+letters for what happens to a question. The details behind each stage:
 
 - **Ingestion.** Files are converted to Markdown and split into parent and child
   chunks. Small child chunks (300 chars) are embedded so matches stay precise;
@@ -43,7 +38,10 @@ flowchart LR
   needs a few GB.
 - **Job queue.** Ingestion jobs live in a Postgres table and workers claim them
   with `FOR UPDATE SKIP LOCKED`. You can run any number of workers, and a job
-  whose worker crashed is picked up again.
+  whose worker crashed is picked up again. On the free plan the worker runs as
+  a thread inside the API (`INGEST_INLINE=true`) and shares one embedding
+  model with chat; chat queries are embedded ahead of document batches, so
+  questions keep being answered while a large file is indexing.
 - **Retrieval.** BM25 is computed in SQL over Postgres full-text vectors and
   combined with pgvector (HNSW) search using reciprocal rank fusion (`c=10`,
   dense weight 0.6). The top 12 parent chunks go to the model. Cross-encoder
@@ -81,6 +79,10 @@ cp .env.example .env            # set GROQ_API_KEY and DATABASE_URL
 uv run docent migrate           # create the schema (safe to re-run)
 uv run docent serve-all         # API and ingestion worker, on port 7860
 ```
+
+Uploads are processed by the worker. If you run the API on its own
+(`docent serve` or `uvicorn`), also run `uv run docent worker`, or set
+`INGEST_INLINE=true`; otherwise uploaded files stay in "processing".
 
 If `SUPABASE_URL` is not set, the API runs in dev mode: there is no login, and
 files are stored on local disk. Once Supabase is configured, create the storage
@@ -120,10 +122,19 @@ one with its default. These are the ones most deployments need:
 
 ## Deployment
 
-Docent runs on free tiers: Vercel for the frontend, Render for the API and
-worker ([render.yaml](render.yaml)), Supabase for auth, database and storage,
-Upstash for Redis, and Groq for the LLM. Step-by-step instructions, including
-the free plan's limits and key rotation, are in [docs/DEPLOY.md](docs/DEPLOY.md).
+Docent runs entirely on free tiers:
+
+| Piece | Service | Notes |
+|---|---|---|
+| Frontend | Vercel (Hobby) | root directory `frontend` |
+| API + ingestion worker | Render (Free, Docker) | [render.yaml](render.yaml) Blueprint · 512 MB, 0.1 CPU, sleeps when idle |
+| Auth, Postgres + pgvector, file storage | Supabase (Free) | session pooler URL (port 5432) |
+| Rate-limit counters | Upstash Redis (Free) | TLS `rediss://` URL |
+| LLM | Groq (Free) | `openai/gpt-oss-120b` |
+
+The order is: Supabase → Upstash → Render → Vercel → back to Supabase and
+Render to set the final Vercel URL. Every step, value and free-plan caveat is
+in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Evaluation
 

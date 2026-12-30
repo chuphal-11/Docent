@@ -104,8 +104,10 @@ What the free plan means in practice:
 - **Cold starts.** After 15 minutes without requests the service sleeps; the next
   request waits about a minute. Queued uploads survive in Postgres and resume on wake.
 - **Slow ingestion.** At 0.1 CPU, embedding costs ~0.85 s per chunk: a few-page
-  document takes a minute or two, a 300-page book 15–25 minutes. Chat is not
-  affected (~3 s per answer, retrieval ~0.2 s). If the service falls asleep
+  document takes a minute or two, a 300-page book 15–25 minutes. Chat keeps
+  working meanwhile: ~3 s per answer when idle, ~7 s (median) while a large
+  file is being embedded, because questions are embedded ahead of document
+  batches. If the service falls asleep
   mid-job, the job's lock goes stale and it is retried on wake.
 - **Light parsing.** PDFs are read as plain text (no tables or layout). For
   layout-aware parsing, build with `EXTRAS=full` and set `PARSER_BACKEND=docling`
