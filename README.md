@@ -7,6 +7,15 @@ with numbered citations back to the source passages.
 It is a multi-user web app. Each user has their own libraries, every document
 is versioned, and libraries and conversations can be shared.
 
+## System overview
+
+![Docent system overview: browser, Next.js on Vercel, FastAPI on Render, Supabase, Upstash and Groq, with the upload path (1–6) and the question path (A–F)](docs/architecture-overview.svg)
+
+Follow the orange numbers for what happens to an uploaded file and the blue
+letters for what happens to a question. Six detailed diagrams (ingestion,
+question sequence, hybrid retrieval, data model, deployment and trust) are in
+[docs/architecture.md](docs/architecture.md).
+
 ## Features
 
 - **Libraries.** Every user gets a private library and can create more. A
@@ -23,14 +32,7 @@ is versioned, and libraries and conversations can be shared.
 
 ## How it works
 
-![Docent system overview: browser, Next.js on Vercel, FastAPI on Render, Supabase, Upstash and Groq, with the upload path (1–6) and the question path (A–F)](docs/architecture-overview.svg)
-
-Follow the orange numbers for what happens to an uploaded file and the blue
-letters for what happens to a question. Detailed diagrams of the ingestion
-pipeline, the question sequence, hybrid retrieval, the data model and the
-deployment are in [docs/architecture.md](docs/architecture.md).
-
-The details behind each stage:
+The details behind each stage of the overview above:
 
 - **Ingestion.** Files are converted to Markdown and split into parent and child
   chunks. Small child chunks (300 chars) are embedded so matches stay precise;
