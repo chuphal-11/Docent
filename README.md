@@ -23,10 +23,14 @@ is versioned, and libraries and conversations can be shared.
 
 ## How it works
 
-![Docent high-level architecture: browser, Next.js on Vercel, FastAPI on Render, Supabase, Upstash and Groq, with the upload path (1–6) and the question path (A–F)](docs/architecture.svg)
+![Docent system overview: browser, Next.js on Vercel, FastAPI on Render, Supabase, Upstash and Groq, with the upload path (1–6) and the question path (A–F)](docs/architecture-overview.svg)
 
 Follow the orange numbers for what happens to an uploaded file and the blue
-letters for what happens to a question. The details behind each stage:
+letters for what happens to a question. Detailed diagrams of the ingestion
+pipeline, the question sequence, hybrid retrieval, the data model and the
+deployment are in [docs/architecture.md](docs/architecture.md).
+
+The details behind each stage:
 
 - **Ingestion.** Files are converted to Markdown and split into parent and child
   chunks. Small child chunks (300 chars) are embedded so matches stay precise;
@@ -132,9 +136,20 @@ Docent runs entirely on free tiers:
 | Rate-limit counters | Upstash Redis (Free) | TLS `rediss://` URL |
 | LLM | Groq (Free) | `openai/gpt-oss-120b` |
 
-The order is: Supabase → Upstash → Render → Vercel → back to Supabase and
-Render to set the final Vercel URL. Every step, value and free-plan caveat is
-in [docs/DEPLOY.md](docs/DEPLOY.md).
+Deploy in short:
+
+1. **Supabase:** create a project; copy the session pooler URL (port 5432),
+   the publishable key and a secret key. Run `uv run docent migrate` and
+   `uv run docent setup-storage` once.
+2. **Upstash:** create a Redis database and copy its `rediss://` URL.
+3. **Render:** New → Blueprint → this repository. Enter the values
+   [render.yaml](render.yaml) asks for, then check `/health/ready`.
+4. **Vercel:** import the repository with root directory `frontend`; set
+   `API_BASE_URL` (the Render URL), `NEXT_PUBLIC_SUPABASE_URL` and
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+5. **Finish:** set `APP_URL` and `CORS_ORIGINS` on Render, and the Site URL and
+   redirect URLs (`/auth/callback`, `/auth/confirm`) in Supabase, to the
+   Vercel URL.
 
 ## Evaluation
 
@@ -172,5 +187,5 @@ src/rag/db/       SQLAlchemy models
 src/rag/migrations/  Alembic migrations
 tests/            backend tests
 frontend/         Next.js web app
-docs/DEPLOY.md    deployment guide
+docs/             architecture diagrams
 ```

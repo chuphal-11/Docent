@@ -1,7 +1,7 @@
 # Render Blueprint: the Docent API + in-process ingestion worker on the free plan.
 # Render dashboard -> New -> Blueprint -> pick this repo. Values marked
 # `sync: false` are asked for once in the dashboard (they are secrets or
-# depend on your own Supabase / Vercel setup). See docs/DEPLOY.md.
+# depend on your own Supabase / Vercel setup). See the README's Deployment section.
 services:
   - type: web
     name: docent-api

@@ -1,0 +1,316 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1240" viewBox="0 0 1600 1240" role="img" aria-labelledby="t d">
+  <title id="t">Docent deployment, trust boundaries and failure handling</title>
+  <desc id="d">Four trust bands from left to right: the public browser, the Vercel edge running Next.js with an /api rewrite, the private Render free web service running one Docker container (docent serve-all: FastAPI plus an inline ingestion worker thread, migrating on boot), and managed services (Supabase Auth, a private Storage bucket and Postgres via the session pooler, Upstash Redis over TLS, and Groq). Each band lists the environment variable names it holds; secrets live only on Render. A panel below explains four failure modes and how the system recovers: a sleeping Render instance, a worker dying mid-job, rate limits, and a file that fails to parse.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .zone { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
+      .zsub { font-size: 12px; fill: #475569; }
+      .ct { font-size: 15px; font-weight: 700; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .chipt { font-size: 12.5px; font-weight: 600; }
+      .chips { font-size: 11.5px; fill: #64748b; }
+      .step { font-size: 12.5px; fill: #1e293b; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; fill: #334155; }
+      .monos { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; fill: #334155; }
+      .badge { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .proto { font-size: 11px; font-weight: 700; fill: #334155; }
+      .sect { font-size: 17px; font-weight: 700; }
+      .bt { font-size: 13.5px; font-weight: 700; }
+      .bd { font-size: 12.5px; fill: #475569; }
+      .tag { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+    </style>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="aq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f55036"/></marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+
+  <!-- canvas -->
+  <rect width="1600" height="1240" rx="18" fill="#ffffff"/>
+  <rect x="0" y="0" width="1600" height="826" rx="18" fill="url(#dots)"/>
+
+  <!-- title -->
+  <text x="40" y="52" class="h1">Docent · deployment &amp; trust</text>
+  <text x="40" y="80" class="sub">Where each piece runs, which secrets live where, and how the system recovers when something breaks.</text>
+  <g transform="translate(1150,44)">
+    <rect width="410" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <line x1="14" y1="20" x2="44" y2="20" stroke="#334155" stroke-width="2.2"/><text x="52" y="24" class="lbl">network link</text>
+    <line x1="146" y1="20" x2="176" y2="20" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 4"/><text x="184" y="24" class="lbl">auth</text>
+    <circle cx="236" cy="20" r="10" fill="#dc2626"/><text x="232.4" y="24.2" class="badge">1</text>
+    <text x="254" y="24" class="lbl">failure mode, see below</text>
+  </g>
+
+  <!-- ================= TRUST BANDS ================= -->
+  <rect x="40" y="128" width="240" height="680" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 5"/>
+  <rect x="336" y="128" width="330" height="680" rx="14" fill="#fafafa" stroke="#a3a3a3" stroke-dasharray="6 5"/>
+  <rect x="722" y="128" width="400" height="680" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-dasharray="6 5"/>
+  <rect x="1178" y="128" width="382" height="680" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 5"/>
+
+  <!-- band headers -->
+  <text x="56" y="158" class="zone" style="fill:#475569">PUBLIC · BROWSER</text>
+  <text x="56" y="177" class="zsub">any device · any user</text>
+
+  <path d="M352,160 l9,-15 l9,15 z" fill="#000000"/>
+  <text x="378" y="159" class="zone">EDGE · VERCEL HOBBY</text>
+  <text x="352" y="177" class="zsub">Next.js 14 frontend</text>
+
+  <rect x="738" y="146" width="14" height="14" rx="3" fill="#7c3aed"/>
+  <text x="760" y="159" class="zone" style="fill:#5b21b6">PRIVATE · RENDER FREE</text>
+  <text x="738" y="177" class="zsub">Docker web service · <tspan class="monos">render.yaml</tspan> Blueprint</text>
+
+  <text x="1194" y="158" class="zone" style="fill:#475569">MANAGED DATA &amp; APIS</text>
+  <text x="1194" y="177" class="zsub">Supabase free · Upstash · Groq</text>
+
+  <!-- band footers: trust level -->
+  <text x="56" y="776" class="tag" style="fill:#475569">UNTRUSTED</text>
+  <text x="56" y="794" class="zsub">treat everything here as public</text>
+  <text x="352" y="776" class="tag" style="fill:#404040">EDGE · NO SECRETS</text>
+  <text x="352" y="794" class="zsub">serves pages and proxies /api</text>
+  <text x="738" y="776" class="tag" style="fill:#6d28d9">TRUSTED</text>
+  <text x="738" y="794" class="zsub">the only place secrets live</text>
+  <text x="1194" y="776" class="tag" style="fill:#475569">MANAGED</text>
+  <text x="1194" y="794" class="zsub">data reachable only with Render's keys</text>
+
+  <!-- ================= BROWSER ================= -->
+  <g filter="url(#sh)"><rect x="56" y="192" width="208" height="188" rx="12" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <rect x="56" y="192" width="208" height="30" rx="12" fill="#f1f5f9"/>
+  <rect x="56" y="210" width="208" height="12" fill="#f1f5f9"/>
+  <circle cx="74" cy="207" r="4.5" fill="#f87171"/><circle cx="89" cy="207" r="4.5" fill="#fbbf24"/><circle cx="104" cy="207" r="4.5" fill="#34d399"/>
+  <text x="72" y="248" class="ct">Browser</text>
+  <text x="72" y="268" class="cs">holds only public things:</text>
+  <rect x="72" y="280" width="176" height="24" rx="6" fill="#f0fdf4" stroke="#bbf7d0"/><text x="82" y="296" class="mono">session JWT · cookie</text>
+  <rect x="72" y="310" width="176" height="24" rx="6" fill="#f1f5f9"/><text x="82" y="326" class="mono">publishable key</text>
+  <rect x="72" y="340" width="176" height="24" rx="6" fill="#f1f5f9"/><text x="82" y="356" class="mono">signed download URL</text>
+
+  <g filter="url(#sh)"><rect x="56" y="396" width="208" height="262" rx="12" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <text x="72" y="424" class="bt">Why that is safe</text>
+  <text x="72" y="448" class="bd">The publishable key is</text>
+  <text x="72" y="466" class="bd">meant to be public. The</text>
+  <text x="72" y="484" class="bd">tables sit in a schema the</text>
+  <text x="72" y="502" class="bd">Data API does not expose,</text>
+  <text x="72" y="520" class="bd">and the bucket is private.</text>
+  <text x="72" y="548" class="bd">The JWT proves who you</text>
+  <text x="72" y="566" class="bd">are; the API checks it on</text>
+  <text x="72" y="584" class="bd">every request.</text>
+  <text x="72" y="612" class="bd">Downloads are a redirect</text>
+  <text x="72" y="630" class="bd">to a short-lived signed URL.</text>
+
+  <!-- ================= VERCEL ================= -->
+  <g filter="url(#sh)"><rect x="352" y="192" width="298" height="96" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+  <rect x="352" y="192" width="5" height="96" rx="2" fill="#16a34a"/>
+  <text x="370" y="219" class="ct">Next.js app</text>
+  <text x="370" y="240" class="cs">@supabase/ssr keeps the session cookie;</text>
+  <text x="370" y="258" class="cs">middleware guards every page.</text>
+  <text x="370" y="276" class="cs">React 18 · Tailwind · shadcn/ui</text>
+
+  <g filter="url(#sh)"><rect x="352" y="304" width="298" height="92" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.5"/></g>
+  <text x="370" y="330" class="ct">/api/* rewrite</text>
+  <text x="370" y="350" class="mono">/api/:path* → API_BASE_URL/:path*</text>
+  <text x="370" y="370" class="cs">same origin for the browser; the JWT</text>
+  <text x="370" y="388" class="cs">rides along as <tspan class="mono">Authorization: Bearer</tspan></text>
+
+  <g filter="url(#sh)"><rect x="352" y="412" width="298" height="246" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <text x="370" y="439" class="ct">Vercel environment</text>
+  <text x="370" y="459" class="cs">inlined into the JS bundle, so public:</text>
+  <rect x="368" y="470" width="266" height="24" rx="6" fill="#f1f5f9"/><text x="377" y="486" class="monos">NEXT_PUBLIC_SUPABASE_URL</text>
+  <rect x="368" y="500" width="266" height="24" rx="6" fill="#f1f5f9"/><text x="377" y="516" class="monos">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</text>
+  <rect x="368" y="530" width="266" height="24" rx="6" fill="#f1f5f9"/><text x="377" y="546" class="monos">NEXT_PUBLIC_SITE_URL</text>
+  <text x="370" y="578" class="cs">server-side, read at build time:</text>
+  <rect x="368" y="589" width="266" height="24" rx="6" fill="#ffffff" stroke="#334155"/><text x="377" y="605" class="monos">API_BASE_URL</text>
+  <text x="370" y="640" class="bt">No secrets on Vercel.</text>
+  <text x="352" y="690" class="zsub">Vercel only forwards /api. It never talks to</text>
+  <text x="352" y="708" class="zsub">Postgres, Storage, Redis or Groq.</text>
+
+  <!-- ================= RENDER ================= -->
+  <g filter="url(#sh)"><rect x="738" y="192" width="368" height="562" rx="12" fill="#ffffff" stroke="#a78bfa"/></g>
+  <rect x="738" y="192" width="368" height="5" rx="2" fill="#7c3aed"/>
+  <text x="756" y="223" class="ct">One Docker container</text>
+  <text x="756" y="243" class="mono">docent serve-all · FastAPI + worker thread</text>
+
+  <rect x="754" y="256" width="336" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="766" y="274" class="chipt">On boot <tspan class="chips">· AUTO_MIGRATE=true</tspan></text>
+  <text x="766" y="291" class="chips">Alembic migrate (advisory lock) · private bucket</text>
+
+  <rect x="754" y="310" width="164" height="52" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="766" y="331" class="chipt">Auth guard</text><text x="766" y="350" class="chips">ES256 JWT via JWKS</text>
+  <rect x="926" y="310" width="164" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="938" y="331" class="chipt">CORS</text><text x="938" y="350" class="chips">CORS_ORIGINS only (prod)</text>
+  <rect x="754" y="370" width="164" height="52" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="766" y="391" class="chipt">Rate limits</text><text x="766" y="410" class="chips">Redis · local fallback</text>
+  <rect x="926" y="370" width="164" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="938" y="391" class="chipt">Health</text><text x="938" y="410" class="chips">/health/ready after boot</text>
+
+  <g filter="url(#sh)"><rect x="754" y="438" width="336" height="104" rx="10" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="754" y="438" width="5" height="104" rx="2" fill="#ea580c"/>
+  <text x="772" y="463" class="ct">Ingestion worker · thread</text>
+  <text x="772" y="483" class="cs">INGEST_INLINE=true: lives in the API process</text>
+  <text x="772" y="505" class="step">claims <tspan class="mono">docent.ingestion_jobs</tspan> · SKIP LOCKED</text>
+  <text x="772" y="526" class="step">retries · reclaims stale locks · self-restarts</text>
+
+  <g filter="url(#sh)"><rect x="754" y="558" width="336" height="180" rx="10" fill="#1e1b4b"/></g>
+  <text x="772" y="584" class="ct" style="fill:#ffffff">Secrets live only here</text>
+  <text x="772" y="603" class="zsub" style="fill:#c7d2fe">set once in the dashboard (sync: false)</text>
+  <rect x="770" y="614" width="156" height="24" rx="6" fill="#312e81"/><text x="779" y="630" class="mono" style="fill:#e0e7ff">SUPABASE_SECRET_KEY</text>
+  <rect x="934" y="614" width="140" height="24" rx="6" fill="#312e81"/><text x="943" y="630" class="mono" style="fill:#e0e7ff">DATABASE_URL</text>
+  <rect x="770" y="644" width="156" height="24" rx="6" fill="#312e81"/><text x="779" y="660" class="mono" style="fill:#e0e7ff">GROQ_API_KEY</text>
+  <rect x="934" y="644" width="140" height="24" rx="6" fill="#312e81"/><text x="943" y="660" class="mono" style="fill:#e0e7ff">REDIS_URL</text>
+  <text x="772" y="690" class="mono" style="fill:#c7d2fe">SUPABASE_URL · CORS_ORIGINS · APP_URL</text>
+  <text x="772" y="707" class="mono" style="fill:#c7d2fe">ADMIN_EMAILS · ENV=prod · AUTH_MODE=supabase</text>
+  <text x="772" y="727" class="zsub" style="fill:#a5b4fc">No JWT secret: ES256 public keys come from JWKS.</text>
+
+  <!-- ================= MANAGED ================= -->
+  <g filter="url(#sh)"><rect x="1194" y="192" width="350" height="58" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="1194" y="192" width="5" height="58" rx="2" fill="#f55036"/>
+  <text x="1212" y="216" class="ct">Groq · LLM API</text>
+  <text x="1212" y="237" class="mono">openai/gpt-oss-120b · streamed tokens</text>
+
+  <g filter="url(#sh)"><rect x="1194" y="264" width="350" height="58" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="1194" y="264" width="5" height="58" rx="2" fill="#dc2626"/>
+  <text x="1212" y="288" class="ct">Upstash · Redis</text>
+  <text x="1212" y="309" class="cs">rate-limit counters only · TLS (rediss://)</text>
+
+  <rect x="1194" y="338" width="350" height="416" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-dasharray="6 5"/>
+  <path d="M1220,350 l-9,14 h8 l-2,10 l9,-14 h-8 z" fill="#16a34a"/>
+  <text x="1236" y="367" class="zone" style="fill:#166534">SUPABASE · FREE</text>
+
+  <g filter="url(#sh)"><rect x="1210" y="380" width="318" height="54" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1226" y="402" class="ct">Auth</text>
+  <text x="1226" y="422" class="cs">sign-up · sessions · JWKS (public ES256 keys)</text>
+
+  <g filter="url(#sh)"><rect x="1210" y="446" width="318" height="54" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1226" y="468" class="ct">Storage</text>
+  <text x="1226" y="488" class="cs">private bucket <tspan class="mono">documents</tspan> · signed URLs</text>
+
+  <g filter="url(#sh)"><rect x="1210" y="512" width="318" height="230" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1226" y="536" class="ct">Postgres · session pooler</text>
+  <text x="1226" y="556" class="cs">private schema <tspan class="mono">docent</tspan>, not exposed by</text>
+  <text x="1226" y="573" class="cs">the Data API (PostgREST)</text>
+  <rect x="1226" y="584" width="286" height="26" rx="6" fill="#fff7ed"/><text x="1236" y="602" class="mono">document_versions · status</text>
+  <rect x="1226" y="616" width="286" height="26" rx="6" fill="#f8fafc"/><text x="1236" y="634" class="mono">documents · current_version_id</text>
+  <rect x="1226" y="648" width="286" height="26" rx="6" fill="#fff7ed"/><text x="1236" y="666" class="mono">ingestion_jobs · attempts · locked_at</text>
+  <rect x="1226" y="680" width="286" height="26" rx="6" fill="#eff6ff"/><text x="1236" y="698" class="mono">parent_chunks · child_chunks</text>
+  <text x="1226" y="728" class="chips">libraries · conversations · profiles · audit_log</text>
+
+  <!-- ================= LINKS ================= -->
+  <!-- browser -> vercel -->
+  <line x1="264" y1="352" x2="350" y2="352" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)" marker-start="url(#ak)"/>
+  <rect x="283" y="343" width="50" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1"/><text x="292" y="356" class="proto">HTTPS</text>
+
+  <!-- vercel -> render -->
+  <line x1="650" y1="352" x2="736" y2="352" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)" marker-start="url(#ak)"/>
+  <rect x="669" y="343" width="50" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1"/><text x="678" y="356" class="proto">HTTPS</text>
+  <g transform="translate(694,322)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">1</text></g>
+
+  <!-- render -> groq -->
+  <line x1="1106" y1="221" x2="1192" y2="221" stroke="#f55036" stroke-width="2.2" marker-end="url(#aq)" marker-start="url(#aq)"/>
+  <rect x="1125" y="212" width="50" height="18" rx="9" fill="#ffffff" stroke="#fdba74"/><text x="1134" y="225" class="proto">HTTPS</text>
+
+  <!-- render -> upstash -->
+  <line x1="1106" y1="293" x2="1192" y2="293" stroke="#dc2626" stroke-width="2.2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <rect x="1116" y="263" width="68" height="18" rx="9" fill="#ffffff" stroke="#fca5a5"/><text x="1123" y="276" class="mono" style="font-size:11px;font-weight:700">rediss://</text>
+
+  <!-- render -> auth (JWKS) -->
+  <line x1="1106" y1="407" x2="1208" y2="407" stroke="#16a34a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ag)"/>
+  <rect x="1125" y="398" width="50" height="18" rx="9" fill="#ffffff" stroke="#86efac"/><text x="1134" y="411" class="proto">HTTPS</text>
+
+  <!-- render -> storage -->
+  <line x1="1106" y1="473" x2="1208" y2="473" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)" marker-start="url(#ak)"/>
+  <rect x="1125" y="464" width="50" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1"/><text x="1134" y="477" class="proto">HTTPS</text>
+
+  <!-- render -> postgres -->
+  <line x1="1106" y1="560" x2="1208" y2="560" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)" marker-start="url(#ak)"/>
+  <rect x="1116" y="530" width="68" height="18" rx="9" fill="#ffffff" stroke="#cbd5e1"/><text x="1124" y="543" class="proto">TLS · PG</text>
+
+  <!-- browser -> supabase auth, direct -->
+  <path d="M244,192 V108 H1580 V407 H1530" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ag)" marker-start="url(#ag)"/>
+  <rect x="640" y="97" width="560" height="22" rx="6" fill="#ffffff"/>
+  <text x="652" y="113" class="lbl" style="fill:#166534">sign-in goes straight to Supabase Auth over HTTPS with the publishable key → session JWT</text>
+
+  <!-- failure badges -->
+  <g transform="translate(1090,438)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">2</text></g>
+  <g transform="translate(918,370)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">3</text></g>
+  <g transform="translate(1496,597)"><circle r="10" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">4</text></g>
+
+  <!-- ================= WHAT CAN GO WRONG ================= -->
+  <line x1="40" y1="840" x2="1560" y2="840" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="40" y="876" class="sect" style="fill:#b91c1c">What can go wrong, and how Docent recovers</text>
+  <text x="430" y="876" class="bd">The red badges above mark where each one happens.</text>
+
+  <!-- card 1 -->
+  <g filter="url(#sh)"><rect x="40" y="896" width="368" height="310" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="40" y="896" width="368" height="5" rx="2" fill="#dc2626"/>
+  <g transform="translate(66,928)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">1</text></g>
+  <text x="86" y="933" class="ct">Render instance is asleep</text>
+  <text x="60" y="956" class="mono">render.yaml · plan: free</text>
+  <text x="60" y="984" class="tag" style="fill:#b91c1c">WHAT HAPPENS</text>
+  <text x="60" y="1004" class="bd">The free web service spins down when idle.</text>
+  <text x="60" y="1022" class="bd">The next request waits for a cold start: the</text>
+  <text x="60" y="1040" class="bd">container boots, migrates and loads the</text>
+  <text x="60" y="1058" class="bd">embedder; <tspan class="mono">/health/ready</tspan> is 503 until then.</text>
+  <text x="60" y="1090" class="tag" style="fill:#334155">HOW IT RECOVERS</text>
+  <text x="60" y="1110" class="bd">Nothing waits in memory. An upload is a</text>
+  <text x="60" y="1128" class="bd">version row plus an <tspan class="mono">ingestion_jobs</tspan> row in</text>
+  <text x="60" y="1146" class="bd">Postgres, so the worker that starts with</text>
+  <text x="60" y="1164" class="bd">the API picks it up. A job cut short by the</text>
+  <text x="60" y="1182" class="bd">spin-down is case 2.</text>
+
+  <!-- card 2 -->
+  <g filter="url(#sh)"><rect x="424" y="896" width="368" height="310" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="424" y="896" width="368" height="5" rx="2" fill="#dc2626"/>
+  <g transform="translate(450,928)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">2</text></g>
+  <text x="470" y="933" class="ct">Worker dies mid-job</text>
+  <text x="444" y="956" class="mono">src/rag/worker.py</text>
+  <text x="444" y="984" class="tag" style="fill:#b91c1c">WHAT HAPPENS</text>
+  <text x="444" y="1004" class="bd">A deploy, crash or spin-down stops a job</text>
+  <text x="444" y="1022" class="bd">mid-run. Its row stays <tspan class="mono">running</tspan>, still locked.</text>
+  <text x="444" y="1040" class="bd">(If only the thread crashes, it restarts.)</text>
+  <text x="444" y="1072" class="tag" style="fill:#334155">HOW IT RECOVERS</text>
+  <text x="444" y="1092" class="bd">Once <tspan class="mono">locked_at</tspan> is older than</text>
+  <text x="444" y="1110" class="bd"><tspan class="mono">INGEST_STALE_SECONDS</tspan>, the claim query takes</text>
+  <text x="444" y="1128" class="bd">the job again (attempts + 1). A re-run replaces</text>
+  <text x="444" y="1146" class="bd">leftover chunks, so retries are idempotent.</text>
+  <text x="444" y="1164" class="bd">After <tspan class="mono">INGEST_MAX_ATTEMPTS</tspan> a sweep fails the</text>
+  <text x="444" y="1182" class="bd">job and its version: "please upload again".</text>
+
+  <!-- card 3 -->
+  <g filter="url(#sh)"><rect x="808" y="896" width="368" height="310" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="808" y="896" width="368" height="5" rx="2" fill="#dc2626"/>
+  <g transform="translate(834,928)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">3</text></g>
+  <text x="854" y="933" class="ct">Rate limit hit</text>
+  <text x="828" y="956" class="mono">src/rag/ratelimit.py · api/main.py</text>
+  <text x="828" y="984" class="tag" style="fill:#b91c1c">WHAT HAPPENS</text>
+  <text x="828" y="1004" class="bd">Per user (<tspan class="mono">USER_RPM</tspan>, <tspan class="mono">USER_DAILY_QUESTIONS</tspan>):</text>
+  <text x="828" y="1022" class="bd">HTTP 429 + Retry-After before the answer starts.</text>
+  <text x="828" y="1040" class="bd">Groq token budget (<tspan class="mono">RATE_LIMIT_TPM</tspan> / <tspan class="mono">_TPD</tspan>):</text>
+  <text x="828" y="1058" class="bd">waits up to <tspan class="mono">RATE_LIMIT_MAX_WAIT</tspan>, then the</text>
+  <text x="828" y="1076" class="bd">stream ends with an error carrying retry_after.</text>
+  <text x="828" y="1108" class="tag" style="fill:#334155">HOW IT RECOVERS</text>
+  <text x="828" y="1128" class="bd">The chat UI tells the user when to try again.</text>
+  <text x="828" y="1146" class="bd">If Redis is unreachable, limits fall back to</text>
+  <text x="828" y="1164" class="bd">in-process counters: chat keeps working, the</text>
+  <text x="828" y="1182" class="bd">limits are just per process instead of shared.</text>
+
+  <!-- card 4 -->
+  <g filter="url(#sh)"><rect x="1192" y="896" width="368" height="310" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="1192" y="896" width="368" height="5" rx="2" fill="#dc2626"/>
+  <g transform="translate(1218,928)"><circle r="11" fill="#dc2626"/><text x="-3.6" y="4.3" class="badge">4</text></g>
+  <text x="1238" y="933" class="ct">File fails to parse</text>
+  <text x="1212" y="956" class="mono">src/rag/ingest.py · library.py · store.py</text>
+  <text x="1212" y="984" class="tag" style="fill:#b91c1c">WHAT HAPPENS</text>
+  <text x="1212" y="1004" class="bd">The parser throws or finds no text. That is</text>
+  <text x="1212" y="1022" class="bd">permanent, so there is no retry: the job and</text>
+  <text x="1212" y="1040" class="bd">the version are marked failed, with the reason.</text>
+  <text x="1212" y="1072" class="tag" style="fill:#334155">HOW IT RECOVERS</text>
+  <text x="1212" y="1092" class="bd">Search reads only each document's</text>
+  <text x="1212" y="1110" class="bd"><tspan class="mono">current_version_id</tspan>, and only a newer ready</text>
+  <text x="1212" y="1128" class="bd">version is promoted. So the previous version</text>
+  <text x="1212" y="1146" class="bd">keeps answering and the library flags the</text>
+  <text x="1212" y="1164" class="bd">failed update. A first upload with no ready</text>
+  <text x="1212" y="1182" class="bd">version shows "failed" and is not searched.</text>
+</svg>

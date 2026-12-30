@@ -1,0 +1,455 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1298" viewBox="0 0 1600 1298" role="img" aria-labelledby="t d">
+<title id="t">Docent data model</title>
+<desc id="d">Entity-relationship diagram of the private Postgres schema docent. Identity and access: profiles, libraries and library_members. Documents and index: documents have many document_versions and point at one current version; each version has ingestion_jobs and is split into parent_chunks (full-text tsvector, GIN index) and child_chunks (384-d embeddings, HNSW index), both indexed only where active. Conversations: conversations have messages and at most one share link. Ops: query_metrics and an audit_log with no foreign keys.</desc>
+<defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .zone { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
+      .zsub { font-size: 12px; fill: #475569; }
+      .tn { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .col { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; fill: #1e293b; }
+      .colk { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .typ { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; fill: #64748b; }
+      .fkt { fill: #334155; }
+      .idx { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; fill: #334155; }
+      .key { font-size: 9.5px; font-weight: 700; letter-spacing: 0.3px; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; fill: #334155; }
+      .rl { font-size: 11.5px; fill: #475569; font-style: italic; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .sect { font-size: 17px; font-weight: 700; }
+      .bt { font-size: 13.5px; font-weight: 700; }
+      .bd { font-size: 12.5px; fill: #475569; }
+      .step { font-size: 12.5px; fill: #1e293b; }
+      .badge { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    </style>
+    <marker id="m-many" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M3,1.5 V12.5 M5,7 L16,1 M5,7 L16,7 M5,7 L16,13" fill="none" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+    <marker id="m-one" viewBox="0 0 16 14" refX="16" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M8,1.5 V12.5 M12,1.5 V12.5" fill="none" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+    <marker id="m-zeroone" viewBox="0 0 18 14" refX="18" refY="7" markerWidth="18" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <circle cx="6" cy="7" r="3.6" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>
+      <path d="M14,1.5 V12.5" fill="none" stroke="#475569" stroke-width="1.6"/>
+    </marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+<rect width="1600" height="1298" rx="18" fill="#ffffff"/>
+<rect x="0" y="0" width="1600" height="1160" rx="18" fill="url(#dots)"/>
+<text x="40" y="52" class="h1">Docent · data model</text>
+<text x="40" y="80" class="sub">The Postgres schema <tspan class="mono" style="font-size:14px">docent</tspan>: 13 tables in four areas, their key columns and indexes, and how they reference each other.</text>
+<g transform="translate(990,40)">
+<rect width="570" height="48" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<path d="M14,24 H74" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<text x="82" y="28" class="lbl">one to many</text>
+<path d="M168,24 H228" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4" marker-start="url(#m-one)" marker-end="url(#m-zeroone)"/>
+<text x="236" y="28" class="lbl">zero or one</text>
+</g>
+<g transform="translate(1316,56)">
+<rect x="0" y="0" width="22" height="15" rx="3.5" fill="#1e1b4b"/><text x="11" y="11" class="key" text-anchor="middle" style="fill:#fff">PK</text>
+<rect x="28" y="0" width="22" height="15" rx="3.5" fill="#fff" stroke="#64748b"/><text x="39" y="11" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<rect x="56" y="0" width="22" height="15" rx="3.5" fill="#fff" stroke="#1e1b4b"/><text x="67" y="11" class="key" text-anchor="middle" style="fill:#1e1b4b">UQ</text>
+<text x="84" y="12" class="lbl">keys</text>
+<text x="128" y="12" class="mono" style="fill:#334155">→ table</text>
+<text x="184" y="12" class="lbl">FK target</text>
+</g>
+<rect x="40" y="116" width="340" height="696" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-dasharray="6 5"/>
+<rect x="60" y="134" width="14" height="14" rx="3" fill="#16a34a"/>
+<text x="82" y="146" class="zone" style="fill:#166534">IDENTITY &amp; ACCESS</text>
+<text x="60" y="166" class="zsub">who can see which library</text>
+<rect x="410" y="116" width="1150" height="696" rx="14" fill="#fff7ed" stroke="#fb923c" stroke-dasharray="6 5"/>
+<rect x="430" y="134" width="14" height="14" rx="3" fill="#ea580c"/>
+<text x="452" y="146" class="zone" style="fill:#9a3412">DOCUMENTS &amp; INDEX</text>
+<text x="430" y="166" class="zsub">versioned files and the chunks that search reads</text>
+<rect x="40" y="840" width="960" height="306" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-dasharray="6 5"/>
+<rect x="60" y="858" width="14" height="14" rx="3" fill="#2563eb"/>
+<text x="82" y="870" class="zone" style="fill:#1e40af">CONVERSATIONS</text>
+<text x="60" y="890" class="zsub">saved chats and share links</text>
+<rect x="1030" y="840" width="530" height="306" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 5"/>
+<rect x="1050" y="858" width="14" height="14" rx="3" fill="#64748b"/>
+<text x="1072" y="870" class="zone" style="fill:#334155">OPS</text>
+<text x="1050" y="890" class="zsub">telemetry and the audit trail</text>
+<g filter="url(#sh)"><rect x="70" y="182" width="292" height="184" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+<rect x="70" y="182" width="5" height="184" rx="2" fill="#16a34a"/>
+<text x="88" y="206" class="tn">libraries</text>
+<text x="88" y="225" class="cs">a named collection of documents</text>
+<line x1="84" y1="236" x2="350" y2="236" stroke="#e2e8f0"/>
+<rect x="108" y="244" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="119.0" y="255" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="136" y="256" class="colk">id</text>
+<text x="346" y="256" class="typ" text-anchor="end">uuid</text>
+<rect x="108" y="264" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="119.0" y="275" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="136" y="276" class="col">owner_id</text>
+<text x="346" y="276" class="typ fkt" text-anchor="end">→ profiles</text>
+<text x="136" y="296" class="col">name</text>
+<text x="346" y="296" class="typ" text-anchor="end">text</text>
+<text x="136" y="316" class="col">description</text>
+<text x="346" y="316" class="typ" text-anchor="end">text</text>
+<line x1="84" y1="328" x2="350" y2="328" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="90" y="338" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="110.0" y="349" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="136" y="350" class="idx">owner_id</text>
+<g filter="url(#sh)"><rect x="70" y="406" width="292" height="164" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+<rect x="70" y="406" width="5" height="164" rx="2" fill="#16a34a"/>
+<text x="88" y="430" class="tn">library_members</text>
+<text x="88" y="449" class="cs">sharing grants · owner is not stored here</text>
+<line x1="84" y1="460" x2="350" y2="460" stroke="#e2e8f0"/>
+<rect x="108" y="468" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="119.0" y="479" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<rect x="83" y="468" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="94.0" y="479" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="136" y="480" class="colk">library_id</text>
+<text x="346" y="480" class="typ fkt" text-anchor="end">→ libraries</text>
+<rect x="108" y="488" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="119.0" y="499" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<rect x="83" y="488" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="94.0" y="499" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="136" y="500" class="colk">user_id</text>
+<text x="346" y="500" class="typ fkt" text-anchor="end">→ profiles</text>
+<text x="136" y="520" class="col">role</text>
+<text x="346" y="520" class="typ" text-anchor="end">viewer | editor</text>
+<line x1="84" y1="532" x2="350" y2="532" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="90" y="542" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="110.0" y="553" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="136" y="554" class="idx">user_id</text>
+<g filter="url(#sh)"><rect x="70" y="610" width="292" height="184" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+<rect x="70" y="610" width="5" height="184" rx="2" fill="#16a34a"/>
+<text x="88" y="634" class="tn">profiles</text>
+<text x="88" y="653" class="cs">one per Supabase Auth user (JWT sub)</text>
+<line x1="84" y1="664" x2="350" y2="664" stroke="#e2e8f0"/>
+<rect x="108" y="672" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="119.0" y="683" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="136" y="684" class="colk">user_id</text>
+<text x="346" y="684" class="typ" text-anchor="end">uuid</text>
+<text x="136" y="704" class="col">email</text>
+<text x="346" y="704" class="typ" text-anchor="end">text</text>
+<text x="136" y="724" class="col">role</text>
+<text x="346" y="724" class="typ" text-anchor="end">admin | member</text>
+<text x="136" y="744" class="col">bootstrapped</text>
+<text x="346" y="744" class="typ" text-anchor="end">bool</text>
+<line x1="84" y1="756" x2="350" y2="756" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="90" y="766" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="110.0" y="777" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="136" y="778" class="idx">lower(email)</text>
+<g filter="url(#sh)"><rect x="430" y="182" width="320" height="224" rx="10" fill="#ffffff" stroke="#fdba74"/></g>
+<rect x="430" y="182" width="5" height="224" rx="2" fill="#ea580c"/>
+<text x="448" y="206" class="tn">documents</text>
+<text x="448" y="225" class="cs">one per file in a library</text>
+<line x1="444" y1="236" x2="738" y2="236" stroke="#e2e8f0"/>
+<rect x="468" y="244" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="479.0" y="255" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="496" y="256" class="colk">id</text>
+<text x="734" y="256" class="typ" text-anchor="end">uuid</text>
+<rect x="468" y="264" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="479.0" y="275" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="496" y="276" class="col">library_id</text>
+<text x="734" y="276" class="typ fkt" text-anchor="end">→ libraries</text>
+<text x="496" y="296" class="col">title</text>
+<text x="734" y="296" class="typ" text-anchor="end">text</text>
+<text x="496" y="316" class="col">archived</text>
+<text x="734" y="316" class="typ" text-anchor="end">bool</text>
+<rect x="468" y="324" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="479.0" y="335" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="496" y="336" class="col">current_version_id</text>
+<text x="734" y="336" class="typ fkt" text-anchor="end">→ versions</text>
+<rect x="468" y="344" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="479.0" y="355" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="496" y="356" class="col">created_by</text>
+<text x="734" y="356" class="typ fkt" text-anchor="end">→ profiles</text>
+<line x1="444" y1="368" x2="738" y2="368" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="450" y="378" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="470.0" y="389" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="496" y="390" class="idx">library_id, updated_at DESC</text>
+<g filter="url(#sh)"><rect x="825" y="182" width="320" height="264" rx="10" fill="#ffffff" stroke="#fdba74"/></g>
+<rect x="825" y="182" width="5" height="264" rx="2" fill="#ea580c"/>
+<text x="843" y="206" class="tn">document_versions</text>
+<text x="843" y="225" class="cs">every upload of a file is a new row</text>
+<line x1="839" y1="236" x2="1133" y2="236" stroke="#e2e8f0"/>
+<rect x="863" y="244" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="874.0" y="255" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="891" y="256" class="colk">id</text>
+<text x="1129" y="256" class="typ" text-anchor="end">uuid</text>
+<rect x="863" y="264" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="874.0" y="275" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="891" y="276" class="col">document_id</text>
+<text x="1129" y="276" class="typ fkt" text-anchor="end">→ documents</text>
+<text x="891" y="296" class="col">version_no</text>
+<text x="1129" y="296" class="typ" text-anchor="end">int</text>
+<text x="891" y="316" class="col">status</text>
+<text x="1129" y="316" class="typ" text-anchor="end">queued … ready | failed</text>
+<text x="891" y="336" class="col">content_hash</text>
+<text x="1129" y="336" class="typ" text-anchor="end">varchar(64)</text>
+<text x="891" y="356" class="col">storage_key</text>
+<text x="1129" y="356" class="typ" text-anchor="end">text</text>
+<text x="891" y="376" class="col">extracted_text</text>
+<text x="1129" y="376" class="typ" text-anchor="end">text, deferred</text>
+<line x1="839" y1="388" x2="1133" y2="388" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="845" y="398" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="865.0" y="409" class="key" text-anchor="middle" style="fill:#475569">UQ</text>
+<text x="891" y="410" class="idx">document_id, version_no</text>
+<rect x="845" y="418" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="865.0" y="429" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="891" y="430" class="idx">content_hash</text>
+<g filter="url(#sh)"><rect x="1220" y="182" width="320" height="224" rx="10" fill="#ffffff" stroke="#fdba74"/></g>
+<rect x="1220" y="182" width="5" height="224" rx="2" fill="#ea580c"/>
+<text x="1238" y="206" class="tn">ingestion_jobs</text>
+<text x="1238" y="225" class="cs">the work queue the worker polls</text>
+<line x1="1234" y1="236" x2="1528" y2="236" stroke="#e2e8f0"/>
+<rect x="1258" y="244" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="1269.0" y="255" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="1286" y="256" class="colk">id</text>
+<text x="1524" y="256" class="typ" text-anchor="end">bigserial</text>
+<rect x="1258" y="264" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1269.0" y="275" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="1286" y="276" class="col">version_id</text>
+<text x="1524" y="276" class="typ fkt" text-anchor="end">→ versions</text>
+<text x="1286" y="296" class="col">status</text>
+<text x="1524" y="296" class="typ" text-anchor="end">queued | running | …</text>
+<text x="1286" y="316" class="col">attempts · max_attempts</text>
+<text x="1524" y="316" class="typ" text-anchor="end">int</text>
+<text x="1286" y="336" class="col">run_after</text>
+<text x="1524" y="336" class="typ" text-anchor="end">timestamptz</text>
+<text x="1286" y="356" class="col">locked_at · locked_by</text>
+<text x="1524" y="356" class="typ" text-anchor="end">lease</text>
+<line x1="1234" y1="368" x2="1528" y2="368" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="1240" y="378" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="1260.0" y="389" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="1286" y="390" class="idx">status, run_after</text>
+<g filter="url(#sh)"><rect x="825" y="506" width="320" height="264" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+<rect x="825" y="506" width="5" height="264" rx="2" fill="#2563eb"/>
+<text x="843" y="530" class="tn">parent_chunks</text>
+<text x="843" y="549" class="cs">large passages: what the LLM reads</text>
+<line x1="839" y1="560" x2="1133" y2="560" stroke="#e2e8f0"/>
+<rect x="863" y="568" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="874.0" y="579" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="891" y="580" class="colk">id</text>
+<text x="1129" y="580" class="typ" text-anchor="end">uuid</text>
+<rect x="863" y="588" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="874.0" y="599" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="891" y="600" class="col">version_id</text>
+<text x="1129" y="600" class="typ fkt" text-anchor="end">→ versions</text>
+<rect x="863" y="608" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="874.0" y="619" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="891" y="620" class="col">document_id</text>
+<text x="1129" y="620" class="typ fkt" text-anchor="end">→ documents</text>
+<text x="891" y="640" class="col">library_id</text>
+<text x="1129" y="640" class="typ" text-anchor="end">uuid, copied</text>
+<text x="891" y="660" class="col">content</text>
+<text x="1129" y="660" class="typ" text-anchor="end">text</text>
+<text x="891" y="680" class="col">tsv</text>
+<text x="1129" y="680" class="typ" text-anchor="end">tsvector, generated</text>
+<text x="891" y="700" class="col">active</text>
+<text x="1129" y="700" class="typ" text-anchor="end">bool</text>
+<line x1="839" y1="712" x2="1133" y2="712" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="845" y="722" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="865.0" y="733" class="key" text-anchor="middle" style="fill:#475569">GIN</text>
+<text x="891" y="734" class="idx">tsv  WHERE active</text>
+<rect x="845" y="742" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="865.0" y="753" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="891" y="754" class="idx">library_id  WHERE active</text>
+<g filter="url(#sh)"><rect x="1220" y="506" width="320" height="284" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+<rect x="1220" y="506" width="5" height="284" rx="2" fill="#2563eb"/>
+<text x="1238" y="530" class="tn">child_chunks</text>
+<text x="1238" y="549" class="cs">small passages: what vector search matches</text>
+<line x1="1234" y1="560" x2="1528" y2="560" stroke="#e2e8f0"/>
+<rect x="1258" y="568" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="1269.0" y="579" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="1286" y="580" class="colk">id</text>
+<text x="1524" y="580" class="typ" text-anchor="end">uuid</text>
+<rect x="1258" y="588" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1269.0" y="599" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="1286" y="600" class="col">parent_id</text>
+<text x="1524" y="600" class="typ fkt" text-anchor="end">→ parent_chunks</text>
+<rect x="1258" y="608" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1269.0" y="619" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="1286" y="620" class="col">version_id</text>
+<text x="1524" y="620" class="typ fkt" text-anchor="end">→ versions</text>
+<rect x="1258" y="628" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1269.0" y="639" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="1286" y="640" class="col">document_id</text>
+<text x="1524" y="640" class="typ fkt" text-anchor="end">→ documents</text>
+<text x="1286" y="660" class="col">library_id</text>
+<text x="1524" y="660" class="typ" text-anchor="end">uuid, copied</text>
+<text x="1286" y="680" class="col">content</text>
+<text x="1524" y="680" class="typ" text-anchor="end">text</text>
+<text x="1286" y="700" class="col">embedding</text>
+<text x="1524" y="700" class="typ" text-anchor="end">vector(384)</text>
+<text x="1286" y="720" class="col">active</text>
+<text x="1524" y="720" class="typ" text-anchor="end">bool</text>
+<line x1="1234" y1="732" x2="1528" y2="732" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="1240" y="742" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="1260.0" y="753" class="key" text-anchor="middle" style="fill:#475569">HNSW</text>
+<text x="1286" y="754" class="idx">embedding cosine  WHERE active</text>
+<rect x="1240" y="762" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="1260.0" y="773" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="1286" y="774" class="idx">library_id  WHERE active</text>
+<g filter="url(#sh)"><rect x="60" y="902" width="300" height="224" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+<rect x="60" y="902" width="5" height="224" rx="2" fill="#2563eb"/>
+<text x="78" y="926" class="tn">messages</text>
+<text x="78" y="945" class="cs">one question or answer turn</text>
+<line x1="74" y1="956" x2="348" y2="956" stroke="#e2e8f0"/>
+<rect x="98" y="964" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="109.0" y="975" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="126" y="976" class="colk">id</text>
+<text x="344" y="976" class="typ" text-anchor="end">uuid</text>
+<rect x="98" y="984" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="109.0" y="995" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="126" y="996" class="col">conversation_id</text>
+<text x="344" y="996" class="typ fkt" text-anchor="end">→ conversations</text>
+<text x="126" y="1016" class="col">role</text>
+<text x="344" y="1016" class="typ" text-anchor="end">user | assistant</text>
+<text x="126" y="1036" class="col">content</text>
+<text x="344" y="1036" class="typ" text-anchor="end">text</text>
+<text x="126" y="1056" class="col">citations</text>
+<text x="344" y="1056" class="typ" text-anchor="end">jsonb</text>
+<text x="126" y="1076" class="col">status</text>
+<text x="344" y="1076" class="typ" text-anchor="end">complete|stopped|error</text>
+<line x1="74" y1="1088" x2="348" y2="1088" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="80" y="1098" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="100.0" y="1109" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="126" y="1110" class="idx">conversation_id, created_at</text>
+<g filter="url(#sh)"><rect x="410" y="902" width="290" height="224" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+<rect x="410" y="902" width="5" height="224" rx="2" fill="#2563eb"/>
+<text x="428" y="926" class="tn">conversations</text>
+<text x="428" y="945" class="cs">a chat, scoped to libraries / docs</text>
+<line x1="424" y1="956" x2="688" y2="956" stroke="#e2e8f0"/>
+<rect x="448" y="964" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="459.0" y="975" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="476" y="976" class="colk">id</text>
+<text x="684" y="976" class="typ" text-anchor="end">uuid</text>
+<rect x="448" y="984" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="459.0" y="995" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="476" y="996" class="col">user_id</text>
+<text x="684" y="996" class="typ fkt" text-anchor="end">→ profiles</text>
+<text x="476" y="1016" class="col">title</text>
+<text x="684" y="1016" class="typ" text-anchor="end">text</text>
+<text x="476" y="1036" class="col">library_ids</text>
+<text x="684" y="1036" class="typ" text-anchor="end">uuid[]</text>
+<text x="476" y="1056" class="col">document_ids</text>
+<text x="684" y="1056" class="typ" text-anchor="end">uuid[]</text>
+<text x="476" y="1076" class="col">updated_at</text>
+<text x="684" y="1076" class="typ" text-anchor="end">timestamptz</text>
+<line x1="424" y1="1088" x2="688" y2="1088" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="430" y="1098" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="450.0" y="1109" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="476" y="1110" class="idx">user_id, updated_at DESC</text>
+<g filter="url(#sh)"><rect x="750" y="902" width="230" height="130" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+<rect x="750" y="902" width="5" height="130" rx="2" fill="#2563eb"/>
+<text x="768" y="926" class="tn">conversation_shares</text>
+<text x="768" y="945" class="cs">read-only link · one per chat</text>
+<line x1="764" y1="956" x2="968" y2="956" stroke="#e2e8f0"/>
+<rect x="788" y="964" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="799.0" y="975" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="816" y="976" class="colk">share_id</text>
+<text x="964" y="976" class="typ" text-anchor="end">text</text>
+<rect x="788" y="984" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#1e1b4b" stroke-width="1"/>
+<text x="799.0" y="995" class="key" text-anchor="middle" style="fill:#1e1b4b">UQ</text>
+<rect x="763" y="984" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="774.0" y="995" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="816" y="996" class="col">conversation_id</text>
+<text x="964" y="996" class="typ" text-anchor="end">uuid</text>
+<text x="816" y="1016" class="col">created_by</text>
+<text x="964" y="1016" class="typ" text-anchor="end">uuid</text>
+<g filter="url(#sh)"><rect x="1050" y="902" width="240" height="224" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+<rect x="1050" y="902" width="5" height="224" rx="2" fill="#64748b"/>
+<text x="1068" y="926" class="tn">query_metrics</text>
+<text x="1068" y="945" class="cs">one row per answered question</text>
+<line x1="1064" y1="956" x2="1278" y2="956" stroke="#e2e8f0"/>
+<rect x="1088" y="964" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="1099.0" y="975" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="1116" y="976" class="colk">id</text>
+<text x="1274" y="976" class="typ" text-anchor="end">bigserial</text>
+<rect x="1088" y="984" width="22" height="15" rx="3.5" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1099.0" y="995" class="key" text-anchor="middle" style="fill:#334155">FK</text>
+<text x="1116" y="996" class="col">user_id</text>
+<text x="1274" y="996" class="typ fkt" text-anchor="end">→ profiles</text>
+<text x="1116" y="1016" class="col">message_id</text>
+<text x="1274" y="1016" class="typ" text-anchor="end">uuid, no FK</text>
+<text x="1116" y="1036" class="col">retrieval_mode</text>
+<text x="1274" y="1036" class="typ" text-anchor="end">varchar</text>
+<text x="1116" y="1056" class="col">*_ms</text>
+<text x="1274" y="1056" class="typ" text-anchor="end">int, timings</text>
+<text x="1116" y="1076" class="col">model</text>
+<text x="1274" y="1076" class="typ" text-anchor="end">text</text>
+<line x1="1064" y1="1088" x2="1278" y2="1088" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="1070" y="1098" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="1090.0" y="1109" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="1116" y="1110" class="idx">user_id, created_at DESC</text>
+<g filter="url(#sh)"><rect x="1310" y="902" width="230" height="224" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+<rect x="1310" y="902" width="5" height="224" rx="2" fill="#64748b"/>
+<text x="1328" y="926" class="tn">audit_log</text>
+<text x="1328" y="945" class="cs">who did what · no foreign keys</text>
+<line x1="1324" y1="956" x2="1528" y2="956" stroke="#e2e8f0"/>
+<rect x="1348" y="964" width="22" height="15" rx="3.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="1"/>
+<text x="1359.0" y="975" class="key" text-anchor="middle" style="fill:#ffffff">PK</text>
+<text x="1376" y="976" class="colk">id</text>
+<text x="1524" y="976" class="typ" text-anchor="end">bigserial</text>
+<text x="1376" y="996" class="col">actor_id</text>
+<text x="1524" y="996" class="typ" text-anchor="end">uuid</text>
+<text x="1376" y="1016" class="col">action</text>
+<text x="1524" y="1016" class="typ" text-anchor="end">varchar</text>
+<text x="1376" y="1036" class="col">library_id</text>
+<text x="1524" y="1036" class="typ" text-anchor="end">uuid</text>
+<text x="1376" y="1056" class="col">document_id</text>
+<text x="1524" y="1056" class="typ" text-anchor="end">uuid</text>
+<text x="1376" y="1076" class="col">document_title</text>
+<text x="1524" y="1076" class="typ" text-anchor="end">text</text>
+<line x1="1324" y1="1088" x2="1528" y2="1088" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+<rect x="1330" y="1098" width="40" height="15" rx="3.5" fill="#f1f5f9"/>
+<text x="1350.0" y="1109" class="key" text-anchor="middle" style="fill:#475569">IDX</text>
+<text x="1376" y="1110" class="idx">created_at DESC</text>
+<rect x="430" y="506" width="320" height="284" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+<text x="448" y="534" class="bt">How "current version" works</text>
+<g transform="translate(458,560)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge">1</text></g>
+<text x="476" y="564" class="step">Ready, newer versions get promoted;</text>
+<text x="476" y="582" class="step">rollback promotes an older ready one.</text>
+<g transform="translate(458,612)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge">2</text></g>
+<text x="476" y="616" class="step">documents.current_version_id points at it;</text>
+<text x="476" y="634" class="step">the version row itself has no flag.</text>
+<g transform="translate(458,664)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge">3</text></g>
+<text x="476" y="668" class="step">refresh_active() sets chunks.active in the</text>
+<text x="476" y="686" class="step">same transaction: current and not archived.</text>
+<g transform="translate(458,716)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge">4</text></g>
+<text x="476" y="720" class="step">HNSW and GIN indexes are partial (WHERE</text>
+<text x="476" y="738" class="step">active), so search sees only current chunks.</text>
+<text x="448" y="774" class="mono">src/rag/library.py · set_current()</text>
+<path d="M362,252 H396 V272 H430" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M220,366 V406" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M220,610 V570" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M70,680 H52 V272 H70" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M750,252 H772 V272 H825" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M750,332 H800 V470 H895 V446" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4" marker-start="url(#m-one)" marker-end="url(#m-zeroone)"/>
+<text x="806" y="486" class="rl" text-anchor="start">current</text>
+<path d="M1145,252 H1182 V272 H1220" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M1015,446 V506" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<text x="1025" y="482" class="rl" text-anchor="start">split into</text>
+<path d="M1145,576 H1182 V596 H1220" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M300,794 V826 H560 V902" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M410,972 H385 V992 H360" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-many)"/>
+<path d="M700,972 H725 V992 H750" fill="none" stroke="#475569" stroke-width="1.8" marker-start="url(#m-one)" marker-end="url(#m-zeroone)"/>
+<rect x="40" y="1168" width="1520" height="104" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="64" y="1196" class="bt">Match small, read big</text>
+<text x="64" y="1218" class="bd">Vector search matches small child_chunks;</text>
+<text x="64" y="1236" class="bd">the LLM reads their parent, which also</text>
+<text x="64" y="1254" class="bd">carries the tsvector for keyword search.</text>
+<text x="440" y="1196" class="bt">Postgres is the queue</text>
+<text x="440" y="1218" class="bd">Workers claim ingestion_jobs rows with</text>
+<text x="440" y="1236" class="bd">FOR UPDATE SKIP LOCKED; attempts and</text>
+<text x="440" y="1254" class="bd">run_after drive retries. No broker.</text>
+<line x1="422" y1="1184" x2="422" y2="1256" stroke="#e2e8f0"/>
+<text x="816" y="1196" class="bt">A private schema</text>
+<text x="816" y="1218" class="bd">Every table lives in docent, which the</text>
+<text x="816" y="1236" class="bd">Supabase Data API does not expose: the</text>
+<text x="816" y="1254" class="bd">browser&#x27;s publishable key can&#x27;t read it.</text>
+<line x1="798" y1="1184" x2="798" y2="1256" stroke="#e2e8f0"/>
+<text x="1192" y="1196" class="bt">Deletes cascade, the trail stays</text>
+<text x="1192" y="1218" class="bd">Removing a library cascades to documents,</text>
+<text x="1192" y="1236" class="bd">versions, chunks and jobs. audit_log has</text>
+<text x="1192" y="1254" class="bd">no FKs, so its history outlives them.</text>
+<line x1="1174" y1="1184" x2="1174" y2="1256" stroke="#e2e8f0"/>
+</svg>
