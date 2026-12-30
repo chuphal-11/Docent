@@ -1,0 +1,281 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * "Gallery Teal" design tokens.
+ * Values are HSL channels (shadcn convention) so Tailwind can apply opacity:
+ * e.g. bg-primary/10. Every text/background pair below meets WCAG AA.
+ */
+@layer base {
+  :root {
+    --background: 36 33.3% 97.1%; /* #FAF8F5 parchment */
+    --foreground: 213 12.7% 13.9%; /* #1F2328 ink */
+
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 213 12.7% 13.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 213 12.7% 13.9%;
+
+    --primary: 177 72.5% 21.4%; /* #0F5E5A teal */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 38 28.2% 92.4%; /* #F1EDE6 */
+    --secondary-foreground: 213 12.7% 13.9%;
+
+    --muted: 38 28.2% 92.4%; /* #F1EDE6 */
+    --muted-foreground: 219 9.8% 40%; /* #5C6370 */
+
+    /* accent = soft brass surface (hover/selected states); brass = solid brass */
+    --accent: 39 51.1% 91.2%; /* #F4ECDD */
+    --accent-foreground: 40 59.3% 23.1%; /* #5E4718 */
+    --brass: 39 49.2% 36.3%; /* #8A6A2F */
+    --brass-foreground: 0 0% 100%;
+
+    --destructive: 4 76.5% 40%; /* #B42318 */
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 46.2% 33.5%; /* #2E7D4F */
+    --success-foreground: 0 0% 100%;
+    --warning: 34 92.5% 31.4%; /* #9A5B06 */
+    --warning-foreground: 0 0% 100%;
+
+    /* Tint behind cited passages */
+    --highlight: 41 64.9% 85.5%; /* #F2E3C2 */
+    --highlight-foreground: 213 12.7% 13.9%;
+
+    /* Secondary surface: app sidebar, code blocks and table chrome (Streamdown uses bg-sidebar) */
+    --sidebar: 37.5 30.8% 94.9%; /* #F6F3EE */
+    --sidebar-foreground: 213 12.7% 13.9%;
+
+    --border: 37 22.9% 86.3%; /* #E4DED4 */
+    --input: 215 5.4% 56.5%; /* #8A8F96, >=3:1 against surfaces */
+    --ring: 177 72.5% 21.4%; /* teal */
+
+    --radius: 0.625rem;
+
+    /* Chart series (Insights). Validated with the dataviz palette checker against the
+     * card surface: lightness band, chroma floor, CVD and normal-vision separation, 3:1. */
+    --viz-1: #00897b; /* teal: retrieval / single series */
+    --viz-2: #c2832a; /* brass: generation */
+
+    --shadow-color: 213 20% 20%;
+    --shadow-strength: 1;
+  }
+
+  .dark {
+    --background: 210 10% 7.8%; /* #121416 */
+    --foreground: 40 13.6% 91.4%; /* #ECEAE6 */
+
+    --card: 210 10.3% 11.4%; /* #1A1D20 */
+    --card-foreground: 40 13.6% 91.4%;
+    --popover: 210 10.3% 11.4%;
+    --popover-foreground: 40 13.6% 91.4%;
+
+    --primary: 173 43.9% 55.3%; /* #5BBFB4 */
+    --primary-foreground: 177 47.6% 8.2%; /* #0B1F1E */
+
+    --secondary: 210 10.5% 14.9%; /* #22262A */
+    --secondary-foreground: 40 13.6% 91.4%;
+
+    --muted: 210 10.5% 14.9%; /* #22262A */
+    --muted-foreground: 215 7.1% 66.7%; /* #A4A9B0 */
+
+    --accent: 36 13.5% 14.5%; /* #2A2620 */
+    --accent-foreground: 40 58.3% 76.5%; /* #E6CFA0 */
+    --brass: 39 51.1% 65.5%; /* #D4B47A */
+    --brass-foreground: 210 10% 7.8%;
+
+    --destructive: 4 82% 67.3%; /* #F07167 */
+    --destructive-foreground: 5 59% 7.6%; /* #1F0A08 */
+    --success: 148 44.2% 55.7%; /* #5CC08A */
+    --success-foreground: 210 10% 7.8%;
+    --warning: 38 72.7% 55.5%; /* #E0A33B */
+    --warning-foreground: 210 10% 7.8%;
+
+    --highlight: 42 23.2% 19.4%; /* #3D3626 */
+    --highlight-foreground: 40 13.6% 91.4%;
+
+    --viz-1: #14a394;
+    --viz-2: #c4943f;
+
+    --sidebar: 210 12% 9.8%; /* #16191C */
+    --sidebar-foreground: 40 13.6% 91.4%;
+
+    --border: 210 10.2% 19.2%; /* #2C3136 */
+    --input: 220 8.9% 46.1%; /* #6B7280 */
+    --ring: 173 43.9% 55.3%;
+
+    /* Dark mode leans on borders and lighter surfaces, so shadows stay faint. */
+    --shadow-color: 0 0% 0%;
+    --shadow-strength: 2.2;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-serif;
+    font-optical-sizing: auto;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  ::selection {
+    background-color: hsl(var(--highlight));
+    color: hsl(var(--highlight-foreground));
+  }
+
+  /* Slim, theme-aware scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.35);
+    border-radius: 9999px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ utilities */
+@layer utilities {
+  /* Streamdown ships Tailwind v4 class names; this one has no v3 equivalent. */
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ------------------------------------------------------- answer typography
+ * Streamdown renders the answer markdown inside .docent-md. Its default classes
+ * target chat UIs generally; these rules tune them to Docent's reading style. */
+.docent-md {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: hsl(var(--foreground));
+  overflow-wrap: break-word;
+}
+.docent-md h1,
+.docent-md h2,
+.docent-md h3,
+.docent-md h4,
+.docent-md h5,
+.docent-md h6 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.docent-md h1 {
+  font-size: 1.375rem;
+}
+.docent-md h2 {
+  font-size: 1.2rem;
+}
+.docent-md h3 {
+  font-size: 1.05rem;
+}
+.docent-md h4,
+.docent-md h5,
+.docent-md h6 {
+  font-size: 1rem;
+}
+.docent-md :is(ul, ol) {
+  list-style-position: outside;
+  padding-inline-start: 1.375rem;
+}
+.docent-md li {
+  padding-block: 0.125rem;
+  padding-inline-start: 0.125rem;
+}
+.docent-md li::marker {
+  color: hsl(var(--muted-foreground));
+}
+.docent-md :not(pre) > code {
+  font-size: 0.85em;
+}
+.docent-md table {
+  font-variant-numeric: tabular-nums;
+}
+.docent-md [data-streamdown="table-wrapper"],
+.docent-md [data-streamdown="code-block"] {
+  margin-block: 1rem;
+}
+.docent-md blockquote {
+  font-style: normal;
+}
+
+/* Streaming caret: Streamdown sets the ::after content on the last block while
+ * isAnimating; replace its block glyph with the thin teal bar from the landing page. */
+.docent-md[style*="--streamdown-caret"] {
+  --streamdown-caret: "" !important;
+}
+.docent-md > :last-child::after {
+  display: inline-block !important;
+  width: 3px;
+  height: 1.05em;
+  margin-inline-start: 3px;
+  vertical-align: -0.15em !important;
+  border-radius: 1px;
+  background-color: hsl(var(--primary));
+  animation: blink 1s step-end infinite;
+}
+/* When the answer currently ends in a list, put the caret after the last item's text
+ * instead of on its own line below the list. */
+.docent-md[style*="--streamdown-caret"] > :is(ul, ol):last-child::after {
+  display: none !important;
+}
+.docent-md[style*="--streamdown-caret"] > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 1.05em;
+  margin-inline-start: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background-color: hsl(var(--primary));
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
