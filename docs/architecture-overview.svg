@@ -1,0 +1,348 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1260" viewBox="0 0 1620 1260" role="img" aria-labelledby="t d">
+  <title id="t">Docent system overview</title>
+  <desc id="d">Browser talks to a Next.js frontend on Vercel, which proxies /api to a FastAPI container on Render. The API runs an ingestion worker and a hybrid retrieval engine sharing one ONNX embedder, and uses Supabase (Auth, Storage, Postgres with pgvector), Upstash Redis for rate limits and Groq for the LLM. Orange steps 1-6 show the upload path, blue steps A-F the question path.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .zone { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
+      .zsub { font-size: 12px; fill: #475569; }
+      .ct { font-size: 15px; font-weight: 700; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .chipt { font-size: 12.5px; font-weight: 600; }
+      .chips { font-size: 11.5px; fill: #64748b; }
+      .step { font-size: 12.5px; fill: #1e293b; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; fill: #334155; }
+      .badge { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .sect { font-size: 17px; font-weight: 700; }
+      .bt { font-size: 13.5px; font-weight: 700; }
+      .bd { font-size: 12.5px; fill: #475569; }
+      @media (prefers-reduced-motion: reduce) { .flow { display: none; } }
+    </style>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+
+  <!-- canvas -->
+  <rect width="1620" height="1260" rx="18" fill="#ffffff"/>
+  <rect x="0" y="0" width="1620" height="800" rx="18" fill="url(#dots)"/>
+
+  <!-- title -->
+  <text x="40" y="52" class="h1">Docent · system overview</text>
+  <text x="40" y="80" class="sub">Multi-user RAG over your own documents, on free tiers: Vercel · Render · Supabase · Upstash · Groq</text>
+  <g transform="translate(1188,44)">
+    <rect width="392" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <line x1="14" y1="20" x2="44" y2="20" stroke="#ea580c" stroke-width="3"/><text x="52" y="24" class="lbl">upload path 1–6</text>
+    <line x1="160" y1="20" x2="190" y2="20" stroke="#2563eb" stroke-width="3"/><text x="198" y="24" class="lbl">question path A–F</text>
+    <line x1="318" y1="20" x2="346" y2="20" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 4"/><text x="352" y="24" class="lbl">auth</text>
+  </g>
+
+  <!-- ============ BROWSER ============ -->
+  <g filter="url(#sh)">
+    <rect x="40" y="420" width="200" height="160" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <rect x="40" y="420" width="200" height="30" rx="12" fill="#f1f5f9"/>
+  <rect x="40" y="438" width="200" height="12" fill="#f1f5f9"/>
+  <circle cx="58" cy="435" r="4.5" fill="#f87171"/><circle cx="73" cy="435" r="4.5" fill="#fbbf24"/><circle cx="88" cy="435" r="4.5" fill="#34d399"/>
+  <text x="60" y="482" class="ct">Browser</text>
+  <text x="60" y="504" class="cs">Any user · open sign-up</text>
+  <text x="60" y="532" class="mono">Library · Chat</text>
+  <text x="60" y="552" class="mono">Explorer · Admin</text>
+  <text x="40" y="408" class="zone" style="fill:#64748b">USER</text>
+
+  <!-- ============ VERCEL ============ -->
+  <rect x="280" y="130" width="280" height="650" rx="14" fill="#fafafa" stroke="#a3a3a3" stroke-dasharray="6 5"/>
+  <path d="M300,160 l9,-15 l9,15 z" fill="#000000"/>
+  <text x="326" y="159" class="zone">VERCEL · HOBBY</text>
+  <text x="300" y="178" class="zsub">Next.js 14 frontend</text>
+
+  <g filter="url(#sh)"><rect x="300" y="195" width="240" height="78" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+  <rect x="300" y="195" width="5" height="78" rx="2" fill="#16a34a"/>
+  <text x="318" y="222" class="ct">Supabase auth client</text>
+  <text x="318" y="243" class="cs">@supabase/ssr · session cookie</text>
+  <text x="318" y="261" class="cs">middleware guards every page</text>
+
+  <g filter="url(#sh)"><rect x="300" y="290" width="240" height="132" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <text x="318" y="317" class="ct">Next.js app</text>
+  <text x="318" y="337" class="cs">React 18 · Tailwind · shadcn/ui</text>
+  <g class="chipt">
+    <rect x="318" y="350" width="98" height="26" rx="6" fill="#f1f5f9"/><text x="330" y="368" class="chipt">Library</text>
+    <rect x="424" y="350" width="98" height="26" rx="6" fill="#f1f5f9"/><text x="436" y="368" class="chipt">Chat</text>
+    <rect x="318" y="384" width="98" height="26" rx="6" fill="#f1f5f9"/><text x="330" y="402" class="chipt">Explorer</text>
+    <rect x="424" y="384" width="98" height="26" rx="6" fill="#f1f5f9"/><text x="436" y="402" class="chipt">Admin</text>
+  </g>
+
+  <g filter="url(#sh)"><rect x="300" y="440" width="240" height="120" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.5"/></g>
+  <text x="318" y="468" class="ct">/api/* proxy</text>
+  <text x="318" y="490" class="mono">rewrite → API_BASE_URL</text>
+  <text x="318" y="514" class="cs">same origin for the browser,</text>
+  <text x="318" y="532" class="cs">no CORS, no API URL in the</text>
+  <text x="318" y="550" class="cs">client bundle</text>
+
+  <text x="300" y="610" class="zsub">Static pages from Vercel's CDN;</text>
+  <text x="300" y="628" class="zsub">API calls go through the proxy.</text>
+
+  <!-- browser <-> proxy -->
+  <line x1="240" y1="488" x2="298" y2="488" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)"/>
+  <line x1="300" y1="526" x2="242" y2="526" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="7 4" marker-end="url(#ab)"/>
+  <g transform="translate(256,470)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">1</text></g>
+  <g transform="translate(282,470)"><circle r="11" fill="#2563eb"/><text x="-4.3" y="4.3" class="badge">A</text></g>
+  <g transform="translate(270,546)"><circle r="11" fill="#2563eb"/><text x="-3.8" y="4.3" class="badge">F</text></g>
+
+  <!-- ============ RENDER ============ -->
+  <rect x="600" y="130" width="540" height="660" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-dasharray="6 5"/>
+  <rect x="620" y="146" width="14" height="14" rx="3" fill="#7c3aed"/>
+  <text x="642" y="159" class="zone" style="fill:#5b21b6">RENDER · FREE WEB SERVICE</text>
+  <text x="620" y="178" class="zsub">one Docker container · API and worker together · <tspan class="mono">docent serve-all</tspan></text>
+
+  <!-- FastAPI -->
+  <g filter="url(#sh)"><rect x="620" y="190" width="500" height="292" rx="12" fill="#ffffff" stroke="#a78bfa"/></g>
+  <rect x="620" y="190" width="500" height="5" rx="2" fill="#7c3aed"/>
+  <text x="640" y="222" class="ct">FastAPI · HTTP API</text>
+  <text x="640" y="242" class="cs">SQLAlchemy 2 · psycopg 3 · Alembic (migrates on boot) · OpenAPI at /docs</text>
+
+  <g>
+    <rect x="640" y="258" width="148" height="56" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <text x="652" y="280" class="chipt">Auth guard</text><text x="652" y="299" class="chips">ES256 JWT via JWKS</text>
+    <rect x="796" y="258" width="148" height="56" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="808" y="280" class="chipt">Libraries &amp; sharing</text><text x="808" y="299" class="chips">owner · editor · viewer</text>
+    <rect x="952" y="258" width="148" height="56" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+    <text x="964" y="280" class="chipt">Documents</text><text x="964" y="299" class="chips">versions · rollback</text>
+
+    <rect x="640" y="322" width="148" height="56" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="652" y="344" class="chipt">Chat</text><text x="652" y="363" class="chips">NDJSON token stream</text>
+    <rect x="796" y="322" width="148" height="56" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+    <text x="808" y="344" class="chipt">Rate limits</text><text x="808" y="363" class="chips">per user + Groq budget</text>
+    <rect x="952" y="322" width="148" height="56" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="964" y="344" class="chipt">Admin</text><text x="964" y="363" class="chips">users · stats · audit log</text>
+  </g>
+  <text x="640" y="406" class="step">Conversations are saved server-side; share links are read-only.</text>
+  <text x="640" y="426" class="step">Explorer serves a library as a tree or a 2-D PCA map of its embeddings.</text>
+  <text x="640" y="452" class="cs">Every request: JWT check → profile (created on first visit) → library</text>
+  <text x="640" y="470" class="cs">access check → handler.</text>
+
+  <!-- proxy -> FastAPI -->
+  <path d="M540,500 H578 V330 H618" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#ak)" marker-start="url(#ak)"/>
+
+  <!-- Ingestion worker -->
+  <g filter="url(#sh)"><rect x="620" y="500" width="240" height="172" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="620" y="500" width="5" height="172" rx="2" fill="#ea580c"/>
+  <text x="638" y="526" class="ct">Ingestion worker</text>
+  <text x="638" y="544" class="cs">thread inside the API process</text>
+  <text x="664" y="570" class="step">claim job · SKIP LOCKED</text>
+  <text x="664" y="594" class="step">parse → Markdown, normalize</text>
+  <text x="664" y="618" class="step">split: parent 1500 / child 300</text>
+  <text x="664" y="642" class="step">embed child chunks</text>
+  <text x="664" y="662" class="cs">→ version becomes ready</text>
+  <g transform="translate(648,566)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge" style="font-size:11px">3</text></g>
+  <g transform="translate(648,590)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge" style="font-size:11px">4</text></g>
+  <g transform="translate(648,638)"><circle r="9" fill="#ea580c"/><text x="-3.2" y="4" class="badge" style="font-size:11px">5</text></g>
+
+  <!-- Retrieval -->
+  <g filter="url(#sh)"><rect x="880" y="500" width="240" height="172" rx="12" fill="#ffffff" stroke="#93c5fd"/></g>
+  <rect x="880" y="500" width="5" height="172" rx="2" fill="#2563eb"/>
+  <text x="898" y="526" class="ct">Hybrid retrieval</text>
+  <text x="898" y="544" class="cs">scoped to the chat's libraries</text>
+  <text x="924" y="570" class="step">embed the question</text>
+  <text x="924" y="594" class="step">dense: pgvector HNSW</text>
+  <text x="924" y="614" class="step">sparse: BM25 in SQL</text>
+  <text x="924" y="638" class="step">fuse with RRF (c=10, w=0.6)</text>
+  <text x="924" y="660" class="cs">→ top 12 parent chunks</text>
+  <g transform="translate(908,566)"><circle r="9" fill="#2563eb"/><text x="-3.6" y="4" class="badge" style="font-size:11px">C</text></g>
+  <g transform="translate(908,604)"><circle r="9" fill="#2563eb"/><text x="-3.8" y="4" class="badge" style="font-size:11px">D</text></g>
+
+  <!-- shared embedder -->
+  <g filter="url(#sh)"><rect x="620" y="704" width="500" height="70" rx="12" fill="#1e1b4b"/></g>
+  <text x="640" y="731" class="ct" style="fill:#ffffff">Shared embedder · BAAI/bge-small-en-v1.5</text>
+  <text x="640" y="754" class="cs" style="fill:#c7d2fe">384-d vectors · ONNX Runtime (fastembed) · loaded once · queries jump the queue</text>
+
+  <!-- ============ MANAGED SERVICES ============ -->
+  <text x="1180" y="140" class="zone" style="fill:#64748b">MANAGED SERVICES</text>
+
+  <!-- Groq -->
+  <g filter="url(#sh)"><rect x="1180" y="160" width="380" height="64" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="1180" y="160" width="5" height="64" rx="2" fill="#f55036"/>
+  <text x="1200" y="187" class="ct">Groq · LLM</text>
+  <text x="1200" y="208" class="mono">openai/gpt-oss-120b · streamed tokens</text>
+
+  <!-- Upstash -->
+  <g filter="url(#sh)"><rect x="1180" y="238" width="380" height="64" rx="12" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="1180" y="238" width="5" height="64" rx="2" fill="#dc2626"/>
+  <text x="1200" y="265" class="ct">Upstash · Redis</text>
+  <text x="1200" y="286" class="cs">Lua rate limiter: per-user RPM / day, Groq TPM / TPD</text>
+
+  <!-- Supabase -->
+  <rect x="1180" y="320" width="380" height="460" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-dasharray="6 5"/>
+  <path d="M1206,334 l-9,14 h8 l-2,10 l9,-14 h-8 z" fill="#16a34a"/>
+  <text x="1222" y="351" class="zone" style="fill:#166534">SUPABASE · FREE</text>
+
+  <g filter="url(#sh)"><rect x="1200" y="366" width="340" height="56" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1216" y="389" class="ct">Auth</text>
+  <text x="1216" y="409" class="cs">email sign-up · sessions · JWKS (ES256 keys)</text>
+
+  <g filter="url(#sh)"><rect x="1200" y="434" width="340" height="56" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1216" y="457" class="ct">Storage</text>
+  <text x="1216" y="477" class="cs">private bucket <tspan class="mono">documents</tspan> · original files</text>
+
+  <g filter="url(#sh)"><rect x="1200" y="502" width="340" height="262" rx="10" fill="#ffffff" stroke="#bbf7d0"/></g>
+  <text x="1216" y="527" class="ct">Postgres + pgvector</text>
+  <text x="1216" y="546" class="cs">private schema <tspan class="mono">docent</tspan> (not exposed to the Data API)</text>
+  <g>
+    <rect x="1216" y="558" width="308" height="28" rx="6" fill="#f8fafc"/>
+    <text x="1226" y="577" class="mono">libraries · members · documents · versions</text>
+    <rect x="1216" y="592" width="308" height="28" rx="6" fill="#eff6ff"/>
+    <text x="1226" y="611" class="mono">parent_chunks · tsvector  (BM25)</text>
+    <rect x="1216" y="626" width="308" height="28" rx="6" fill="#eff6ff"/>
+    <text x="1226" y="645" class="mono">child_chunks · vector(384) · HNSW</text>
+    <rect x="1216" y="660" width="308" height="28" rx="6" fill="#fff7ed"/>
+    <text x="1226" y="679" class="mono">ingestion_jobs  (the work queue)</text>
+    <rect x="1216" y="694" width="308" height="28" rx="6" fill="#f8fafc"/>
+    <text x="1226" y="713" class="mono">conversations · messages · shares</text>
+    <rect x="1216" y="728" width="308" height="28" rx="6" fill="#f8fafc"/>
+    <text x="1226" y="747" class="mono">profiles · audit_log · query_metrics</text>
+  </g>
+
+  <!-- API -> services (gutter x 1120..1180/1200) -->
+  <line x1="1120" y1="208" x2="1178" y2="208" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+  <g transform="translate(1150,194)"><circle r="10" fill="#2563eb"/><text x="-3.8" y="4.2" class="badge">E</text></g>
+
+  <line x1="1120" y1="276" x2="1178" y2="276" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+  <g transform="translate(1150,262)"><circle r="10" fill="#2563eb"/><text x="-3.8" y="4.2" class="badge">B</text></g>
+
+  <line x1="1120" y1="398" x2="1198" y2="398" stroke="#16a34a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ag)"/>
+  <g transform="translate(1150,384)"><circle r="10" fill="#2563eb"/><text x="-3.8" y="4.2" class="badge">B</text></g>
+
+  <line x1="1120" y1="462" x2="1198" y2="462" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+  <g transform="translate(1150,448)"><circle r="10" fill="#ea580c"/><text x="-3.6" y="4.2" class="badge">2</text></g>
+
+  <line x1="1120" y1="606" x2="1198" y2="606" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)" marker-start="url(#ab)"/>
+  <g transform="translate(1150,592)"><circle r="10" fill="#2563eb"/><text x="-3.8" y="4.2" class="badge">D</text></g>
+
+  <path d="M740,672 V688 H1198" fill="none" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)" marker-start="url(#ao)"/>
+  <g transform="translate(1150,674)"><circle r="10" fill="#ea580c"/><text x="-3.6" y="4.2" class="badge">6</text></g>
+  <g transform="translate(1126,674)"><circle r="10" fill="#ea580c"/><text x="-3.6" y="4.2" class="badge">3</text></g>
+
+  <!-- auth: browser client <-> Supabase Auth -->
+  <path d="M500,195 V112 H1590 V394 H1542" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ag)" marker-start="url(#ag)"/>
+  <rect x="760" y="101" width="420" height="22" rx="6" fill="#ffffff"/>
+  <text x="772" y="117" class="lbl" style="fill:#166534">sign-up / sign-in happens directly with Supabase Auth → session JWT</text>
+
+  <!-- ============ FLOW ANIMATION (hidden when reduced motion is requested) ============ -->
+  <g class="flow">
+  <circle r="5.5" fill="#ea580c" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="9s" begin="0s" repeatCount="indefinite" path="M240,488 H298" keyPoints="0;0;1;1" keyTimes="0;0.02;0.12;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="9s" begin="0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.02;0.025;0.115;0.12;1"/>
+  </circle>
+  <circle r="5.5" fill="#ea580c" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="9s" begin="0s" repeatCount="indefinite" path="M540,500 H578 V330 H618" keyPoints="0;0;1;1" keyTimes="0;0.14;0.3;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="9s" begin="0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.14;0.145;0.295;0.3;1"/>
+  </circle>
+  <circle r="5.5" fill="#ea580c" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="9s" begin="0s" repeatCount="indefinite" path="M1120,462 H1198" keyPoints="0;0;1;1" keyTimes="0;0.34;0.44;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="9s" begin="0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.34;0.345;0.435;0.44;1"/>
+  </circle>
+  <circle r="5.5" fill="#ea580c" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="9s" begin="0s" repeatCount="indefinite" path="M740,672 V688 H1198" keyPoints="0;0;1;1" keyTimes="0;0.52;0.7;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="9s" begin="0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.52;0.525;0.695;0.7;1"/>
+  </circle>
+  <circle r="5.5" fill="#ea580c" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="9s" begin="0s" repeatCount="indefinite" path="M1198,688 H740 V672" keyPoints="0;0;1;1" keyTimes="0;0.74;0.92;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="9s" begin="0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.74;0.745;0.915;0.92;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M240,488 H298" keyPoints="0;0;1;1" keyTimes="0;0.02;0.1;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.02;0.025;0.095;0.1;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M540,500 H578 V330 H618" keyPoints="0;0;1;1" keyTimes="0;0.11;0.24;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.11;0.115;0.235;0.24;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M1120,276 H1178" keyPoints="0;0;1;1" keyTimes="0;0.27;0.34;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.27;0.275;0.335;0.34;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M1120,606 H1198" keyPoints="0;0;1;1" keyTimes="0;0.37;0.45;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.37;0.375;0.445;0.45;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M1198,606 H1120" keyPoints="0;0;1;1" keyTimes="0;0.46;0.54;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.46;0.465;0.535;0.54;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M1120,208 H1178" keyPoints="0;0;1;1" keyTimes="0;0.57;0.64;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.57;0.575;0.635;0.64;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M1178,208 H1120" keyPoints="0;0;1;1" keyTimes="0;0.65;0.72;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.65;0.655;0.715;0.72;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M618,330 H578 V500 H540" keyPoints="0;0;1;1" keyTimes="0;0.75;0.88;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.75;0.755;0.875;0.88;1"/>
+  </circle>
+  <circle r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" opacity="0">
+    <animateMotion dur="8s" begin="1.5s" repeatCount="indefinite" path="M300,526 H242" keyPoints="0;0;1;1" keyTimes="0;0.89;0.97;1" calcMode="linear"/>
+    <animate attributeName="opacity" dur="8s" begin="1.5s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.89;0.895;0.965;0.97;1"/>
+  </circle>
+  </g>
+
+  <!-- ============ HOW TO READ IT ============ -->
+  <line x1="40" y1="822" x2="1580" y2="822" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- upload path -->
+  <text x="40" y="860" class="sect" style="fill:#c2410c">Upload a document</text>
+  <g transform="translate(52,893)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">1</text></g>
+  <text x="74" y="891" class="bt">Upload</text><text x="74" y="910" class="bd">The browser posts the file to /api; the proxy forwards it to the API.</text>
+  <g transform="translate(52,945)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">2</text></g>
+  <text x="74" y="943" class="bt">Store and enqueue</text><text x="74" y="962" class="bd">Original goes to Storage; a new version row and a job row go to Postgres.</text>
+  <g transform="translate(52,997)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">3</text></g>
+  <text x="74" y="995" class="bt">Claim</text><text x="74" y="1014" class="bd">The worker locks the next job (FOR UPDATE SKIP LOCKED). Stale jobs retry.</text>
+  <g transform="translate(52,1049)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">4</text></g>
+  <text x="74" y="1047" class="bt">Parse and split</text><text x="74" y="1066" class="bd">PDF · DOCX · PPTX · HTML · MD → Markdown → parent and child chunks.</text>
+  <g transform="translate(52,1101)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">5</text></g>
+  <text x="74" y="1099" class="bt">Embed</text><text x="74" y="1118" class="bd">Each child chunk becomes a 384-d vector, in small batches of 4.</text>
+  <g transform="translate(52,1153)"><circle r="11" fill="#ea580c"/><text x="-3.6" y="4.3" class="badge">6</text></g>
+  <text x="74" y="1151" class="bt">Index</text><text x="74" y="1170" class="bd">Parents (with tsvector) and children (with vectors) are written;</text>
+  <text x="74" y="1188" class="bd">the version flips to ready and becomes the one chat searches.</text>
+
+  <!-- question path -->
+  <text x="570" y="860" class="sect" style="fill:#1d4ed8">Ask a question</text>
+  <g transform="translate(582,893)"><circle r="11" fill="#2563eb"/><text x="-4.3" y="4.3" class="badge">A</text></g>
+  <text x="604" y="891" class="bt">Send</text><text x="604" y="910" class="bd">The question goes to /api/chat with the user's session JWT.</text>
+  <g transform="translate(582,945)"><circle r="11" fill="#2563eb"/><text x="-4.2" y="4.3" class="badge">B</text></g>
+  <text x="604" y="943" class="bt">Check</text><text x="604" y="962" class="bd">JWT verified against Supabase JWKS; Redis enforces rate limits.</text>
+  <g transform="translate(582,997)"><circle r="11" fill="#2563eb"/><text x="-4.2" y="4.3" class="badge">C</text></g>
+  <text x="604" y="995" class="bt">Embed</text><text x="604" y="1014" class="bd">The question is embedded, ahead of any document being ingested.</text>
+  <g transform="translate(582,1049)"><circle r="11" fill="#2563eb"/><text x="-4.3" y="4.3" class="badge">D</text></g>
+  <text x="604" y="1047" class="bt">Retrieve</text><text x="604" y="1066" class="bd">Vector and BM25 searches run in Postgres; RRF merges the two rankings.</text>
+  <g transform="translate(582,1101)"><circle r="11" fill="#2563eb"/><text x="-4" y="4.3" class="badge">E</text></g>
+  <text x="604" y="1099" class="bt">Generate</text><text x="604" y="1118" class="bd">The top 12 passages, numbered [1]…[12], are sent to Groq.</text>
+  <g transform="translate(582,1153)"><circle r="11" fill="#2563eb"/><text x="-3.8" y="4.3" class="badge">F</text></g>
+  <text x="604" y="1151" class="bt">Stream</text><text x="604" y="1170" class="bd">Tokens stream back as NDJSON, then sources and timing; the</text>
+  <text x="604" y="1188" class="bd">answer and its citations are saved to the conversation.</text>
+
+  <!-- design choices -->
+  <rect x="1100" y="838" width="480" height="372" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="1124" y="870" class="sect">Why it is built this way</text>
+  <text x="1124" y="904" class="bt">Match small, read big</text>
+  <text x="1124" y="923" class="bd">300-char children are matched precisely; their 1500-char</text>
+  <text x="1124" y="941" class="bd">parent is what the LLM reads.</text>
+  <text x="1124" y="973" class="bt">Two kinds of search</text>
+  <text x="1124" y="992" class="bd">BM25 finds exact terms and names, vectors find meaning;</text>
+  <text x="1124" y="1010" class="bd">rank fusion keeps what either one ranks high.</text>
+  <text x="1124" y="1042" class="bt">Postgres is the queue</text>
+  <text x="1124" y="1061" class="bd">No separate broker. Jobs survive restarts and sleeps.</text>
+  <text x="1124" y="1093" class="bt">Versions, not overwrites</text>
+  <text x="1124" y="1112" class="bd">The current version keeps answering while a new one indexes.</text>
+  <text x="1124" y="1144" class="bt">Small enough for a free tier</text>
+  <text x="1124" y="1163" class="bd">ONNX instead of PyTorch, light parsers, and the worker</text>
+  <text x="1124" y="1181" class="bd">runs inside the API, so the model is loaded once.</text>
+  <text x="40" y="1240" class="lbl">Detailed views: ingestion · question sequence · hybrid retrieval · data model · deployment &amp; security — see docs/architecture.md</text>
+</svg>

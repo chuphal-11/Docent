@@ -5,21 +5,30 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.docs/
 
 # Virtual environments
 .venv
 
-# Secrets — never commit real keys
+# Secrets — never commit real keys (.env.example is the template)
 .env
+.env.*
+!.env.example
 
 # Local data & indexes
 data/
+data_*/
 chroma_db/
 main/chroma_db/
 
+# Local corpora, eval outputs and backups (data, not code)
+evaluation/
+evaluation_removed_backup/
+dataset*/
+
 # OS / editor cruft
 .DS_Store
-evaluation/
-tests/
-README.md
-src/rag/eval/
+
+# Local Claude Code config (personal skills, settings)
+.claude/

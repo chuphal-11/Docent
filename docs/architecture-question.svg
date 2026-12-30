@@ -1,0 +1,262 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1890" viewBox="0 0 1600 1890" role="img" aria-labelledby="t d">
+  <title id="t">Docent · how a question is answered</title>
+  <desc id="d">Sequence diagram of POST /chat. The browser posts to the Next.js /api proxy on Vercel, which rewrites to FastAPI on Render. FastAPI verifies the Supabase JWT against cached JWKS, loads the profile and checks conversation ownership in Postgres, applies the per-user limit in Redis (429 when exceeded), saves the user message, then opens an NDJSON stream with a meta event. It optionally condenses a follow-up with Groq, embeds the query in-process, runs dense pgvector and BM25 search in Postgres, fuses with RRF, builds a numbered prompt, reserves the Groq token budget in Redis and streams tokens back, followed by sources, metrics and done, or an error event. Finally the assistant message, citations and query metric are saved.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .zone { font-size: 11.5px; font-weight: 700; letter-spacing: 1.5px; }
+      .ct { font-size: 15px; font-weight: 700; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; fill: #334155; }
+      .mlbl { font-size: 13px; fill: #1e293b; }
+      .mlblm { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; fill: #1e293b; }
+      .badge { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .pill { font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; }
+      .ftag { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .fguard { font-size: 12.5px; font-weight: 600; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .sect { font-size: 15px; font-weight: 700; }
+      .bd { font-size: 12.5px; fill: #475569; }
+    </style>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="aq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f55036"/></marker>
+    <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e1b4b"/></marker>
+    <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+
+  <rect width="1600" height="1890" rx="18" fill="#ffffff"/>
+  <rect x="0" y="0" width="1600" height="1740" rx="18" fill="url(#dots)"/>
+
+  <text x="40" y="52" class="h1">Docent · how a question is answered</text>
+  <text x="40" y="80" class="sub">One <tspan class="mono" style="font-size:14px">POST /chat</tspan>, in time order: auth and limits fail fast before the stream opens; the answer then streams back as NDJSON events.</text>
+
+  <text x="42" y="120" class="zone" style="fill:#64748b">USER</text>
+  <rect x="204" y="100" width="176" height="102" rx="14" fill="#fafafa" stroke="#a3a3a3" stroke-dasharray="6 5"/><text x="216" y="120" class="zone" style="fill:#0f172a">VERCEL</text>
+  <rect x="412" y="100" width="400" height="102" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-dasharray="6 5"/><text x="424" y="120" class="zone" style="fill:#5b21b6">RENDER · ONE CONTAINER</text>
+  <rect x="816" y="100" width="176" height="102" rx="14" fill="#fef2f2" stroke="#fca5a5" stroke-dasharray="6 5"/><text x="828" y="120" class="zone" style="fill:#b91c1c">UPSTASH</text>
+  <rect x="996" y="100" width="356" height="102" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-dasharray="6 5"/><text x="1008" y="120" class="zone" style="fill:#166534">SUPABASE</text>
+  <rect x="1380" y="100" width="176" height="102" rx="14" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="6 5"/><text x="1392" y="120" class="zone" style="fill:#c2410c">GROQ</text>
+  <g filter="url(#sh)"><rect x="42.0" y="134" width="140" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <rect x="42.0" y="134" width="140" height="5" rx="2" fill="#94a3b8"/>
+  <text x="112" y="160" class="ct" text-anchor="middle">Browser</text>
+  <text x="112" y="179" class="cs" text-anchor="middle">Next.js chat page</text>
+  <g filter="url(#sh)"><rect x="210.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <rect x="210.0" y="134" width="164" height="5" rx="2" fill="#334155"/>
+  <text x="292" y="160" class="ct" text-anchor="middle">/api proxy</text>
+  <text x="292" y="179" class="cs" text-anchor="middle">Next.js rewrite</text>
+  <g filter="url(#sh)"><rect x="418.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#a78bfa"/></g>
+  <rect x="418.0" y="134" width="164" height="5" rx="2" fill="#7c3aed"/>
+  <text x="500" y="160" class="ct" text-anchor="middle">FastAPI</text>
+  <text x="500" y="179" class="cs" text-anchor="middle">routes_chat · ChatService</text>
+  <g filter="url(#sh)"><rect x="642.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#c7d2fe"/></g>
+  <rect x="642.0" y="134" width="164" height="5" rx="2" fill="#1e1b4b"/>
+  <text x="724" y="160" class="ct" text-anchor="middle">Embedder</text>
+  <text x="724" y="179" class="cs" text-anchor="middle">bge-small · ONNX</text>
+  <g filter="url(#sh)"><rect x="822.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#fca5a5"/></g>
+  <rect x="822.0" y="134" width="164" height="5" rx="2" fill="#dc2626"/>
+  <text x="904" y="160" class="ct" text-anchor="middle">Redis</text>
+  <text x="904" y="179" class="cs" text-anchor="middle">rate limits</text>
+  <g filter="url(#sh)"><rect x="1002.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#86efac"/></g>
+  <rect x="1002.0" y="134" width="164" height="5" rx="2" fill="#16a34a"/>
+  <text x="1084" y="160" class="ct" text-anchor="middle">Auth · JWKS</text>
+  <text x="1084" y="179" class="cs" text-anchor="middle">ES256 public keys</text>
+  <g filter="url(#sh)"><rect x="1182.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#93c5fd"/></g>
+  <rect x="1182.0" y="134" width="164" height="5" rx="2" fill="#2563eb"/>
+  <text x="1264" y="160" class="ct" text-anchor="middle">Postgres</text>
+  <text x="1264" y="179" class="cs" text-anchor="middle">+ pgvector</text>
+  <g filter="url(#sh)"><rect x="1386.0" y="134" width="164" height="58" rx="10" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="1386.0" y="134" width="164" height="5" rx="2" fill="#f55036"/>
+  <text x="1468" y="160" class="ct" text-anchor="middle">Groq LLM</text>
+  <text x="1468" y="179" class="cs" text-anchor="middle">gpt-oss-120b</text>
+
+  <line x1="112" y1="192" x2="112" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="292" y1="192" x2="292" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="500" y1="192" x2="500" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="724" y1="192" x2="724" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="904" y1="192" x2="904" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="1084" y1="192" x2="1084" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="1264" y1="192" x2="1264" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <line x1="1468" y1="192" x2="1468" y2="1720" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <rect x="494" y="282" width="12" height="1428" rx="3" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.3"/>
+
+  <rect x="60" y="544" width="880" height="94" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.4"/>
+  <path d="M68,544 H100.9 V558 L90.9,568 H60 V552 Q60,544 68,544 z" fill="#dc2626"/>
+  <text x="70" y="561" class="ftag">alt</text>
+  <text x="110.9" y="561" class="fguard" style="fill:#dc2626">[per-user limit hit]  · otherwise continue ↓</text>
+  <rect x="420" y="758" width="1140" height="118" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.4"/>
+  <path d="M428,758 H460.9 V772 L450.9,782 H420 V766 Q420,758 428,758 z" fill="#b45309"/>
+  <text x="430" y="775" class="ftag">opt</text>
+  <text x="470.9" y="775" class="fguard" style="fill:#b45309">[earlier turns exist · CONDENSE_QUESTIONS on]</text>
+  <rect x="70" y="1282" width="1480" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+  <path d="M78,1282 H117.2 V1296 L107.2,1306 H70 V1290 Q70,1282 78,1282 z" fill="#2563eb"/>
+  <text x="80" y="1299" class="ftag">loop</text>
+  <text x="127.2" y="1299" class="fguard" style="fill:#2563eb">[until the model finishes]</text>
+  <rect x="54" y="1172" width="1502" height="462" rx="8" fill="none" stroke="#475569" stroke-width="1.4"/>
+  <path d="M62,1172 H94.9 V1186 L84.9,1196 H54 V1180 Q54,1172 62,1172 z" fill="#475569"/>
+  <text x="64" y="1189" class="ftag">alt</text>
+  <text x="104.9" y="1189" class="fguard" style="fill:#475569">[answer streams]</text>
+  <line x1="54" y1="1548" x2="1556" y2="1548" stroke="#475569" stroke-width="1.3" stroke-dasharray="6 5"/>
+  <text x="66" y="1565" class="fguard" style="fill:#475569">[token budget used up · LLM or stream error]</text>
+
+  <rect x="153" y="201" width="104.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="119" y1="238" x2="290" y2="238" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="156" y="214" class="mlblm">POST /api/chat</text>
+  <text x="156" y="230" class="mono">Bearer &lt;JWT&gt;</text>
+  <g transform="translate(141,238)"><circle r="10" fill="#2563eb"/><text x="-3.6" y="4.2" class="badge">1</text></g>
+  <rect x="333" y="253" width="132.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="299" y1="290" x2="493" y2="290" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="336" y="266" class="mlbl">rewrite → POST /chat</text>
+  <text x="336" y="282" class="mono">API_BASE_URL</text>
+  <g transform="translate(321,290)"><circle r="10" fill="#2563eb"/><text x="-3.6" y="4.2" class="badge">2</text></g>
+  <rect x="541" y="324" width="327.3" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="346" x2="1082" y2="346" stroke="#16a34a" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ag)"/>
+  <text x="544" y="337" class="mlbl">signing key from JWKS (only when the cache is cold)</text>
+  <g transform="translate(529,346)"><circle r="10" fill="#16a34a"/><text x="-3.6" y="4.2" class="badge">3</text></g>
+  <rect x="652" y="366" width="377.0" height="36" rx="4" fill="#ffffff"/>
+  <path d="M507,368 h34 v22 h-32" fill="none" stroke="#1e1b4b" stroke-width="2.1" marker-end="url(#ai)"/>
+  <g transform="translate(559,379)"><circle r="10" fill="#1e1b4b"/><text x="-3.6" y="4.2" class="badge">4</text></g>
+  <rect x="575" y="369" width="74" height="17" rx="8.5" fill="#eef2ff" stroke="#c7d2fe"/><text x="612" y="381" class="pill" text-anchor="middle" style="fill:#3730a3">in-process</text>
+  <text x="655" y="381" class="mlbl">verify the ES256 JWT locally: aud · iss · exp</text>
+  <text x="655" y="397" class="mono">invalid → 401; the browser refreshes once and retries</text>
+  <rect x="577" y="410" width="239.1" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="432" x2="1262" y2="432" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="411" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="423" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="423" class="mlbl">load profile (created on first visit)</text>
+  <g transform="translate(529,432)"><circle r="10" fill="#2563eb"/><text x="-3.6" y="4.2" class="badge">5</text></g>
+  <rect x="577" y="456" width="283.2" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="478" x2="1262" y2="478" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="457" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="469" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="469" class="mlbl">conversation owned by the caller? (else 404)</text>
+  <g transform="translate(529,478)"><circle r="10" fill="#2563eb"/><text x="-3.6" y="4.2" class="badge">6</text></g>
+  <rect x="541" y="506" width="321.0" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="528" x2="902" y2="528" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="544" y="519" class="mlbl">per-user limit: Lua check + INCR (minute, UTC day)</text>
+  <g transform="translate(529,528)"><circle r="10" fill="#dc2626"/><text x="-3.6" y="4.2" class="badge">7</text></g>
+  <rect x="821.0" y="556" width="69.0" height="18" rx="4" fill="#fef2f2"/>
+  <line x1="897" y1="578" x2="507" y2="578" stroke="#dc2626" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ar)"/>
+  <text x="887" y="569" class="mlbl" text-anchor="end">over limit</text>
+  <rect x="314.4" y="594" width="144.6" height="18" rx="4" fill="#fef2f2"/>
+  <line x1="493" y1="616" x2="114" y2="616" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="456" y="607" class="mlbl" text-anchor="end">HTTP 429 · Retry-After</text>
+  <g transform="translate(471,616)"><circle r="10" fill="#dc2626"/><text x="-3.6" y="4.2" class="badge">8</text></g>
+  <rect x="577" y="651" width="349.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="688" x2="1262" y2="688" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="652" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="664" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="664" class="mlbl">one txn: create / load conversation, save the</text>
+  <text x="580" y="680" class="mono">user message, load history, resolve library scope</text>
+  <g transform="translate(529,688)"><circle r="10" fill="#2563eb"/><text x="-3.6" y="4.2" class="badge">9</text></g>
+  <rect x="308.1" y="703" width="150.9" height="34" rx="4" fill="#ffffff"/>
+  <line x1="493" y1="740" x2="114" y2="740" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="456" y="716" class="mlbl" text-anchor="end">200 NDJSON stream opens</text>
+  <text x="456" y="732" class="mono" text-anchor="end">{"type":"meta"}</text>
+  <g transform="translate(471,740)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">10</text></g>
+  <rect x="541" y="783" width="295.8" height="34" rx="4" fill="#fffbeb"/>
+  <line x1="507" y1="820" x2="1466" y2="820" stroke="#f55036" stroke-width="2.1" marker-end="url(#aq)"/>
+  <text x="544" y="796" class="mlbl">condense the follow-up into a standalone query</text>
+  <text x="544" y="812" class="mono">token budget reserved in Redis first</text>
+  <g transform="translate(529,820)"><circle r="10" fill="#f55036"/><text x="-7.2" y="4.2" class="badge">11</text></g>
+  <rect x="1372.4" y="834" width="81.6" height="18" rx="4" fill="#fffbeb"/>
+  <line x1="1461" y1="856" x2="507" y2="856" stroke="#f55036" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#aq)"/>
+  <text x="1451" y="847" class="mlbl" text-anchor="end">search query</text>
+  <rect x="621" y="894" width="75.3" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="916" x2="722" y2="916" stroke="#1e1b4b" stroke-width="2.1" marker-end="url(#ai)"/>
+  <rect x="544" y="895" width="74" height="17" rx="8.5" fill="#eef2ff" stroke="#c7d2fe"/><text x="581" y="907" class="pill" text-anchor="middle" style="fill:#3730a3">in-process</text>
+  <text x="624" y="907" class="mlbl">embed query</text>
+  <g transform="translate(529,916)"><circle r="10" fill="#1e1b4b"/><text x="-7.2" y="4.2" class="badge">12</text></g>
+  <rect x="666.2" y="926" width="43.8" height="18" rx="4" fill="#ffffff"/>
+  <line x1="717" y1="948" x2="507" y2="948" stroke="#1e1b4b" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ai)"/>
+  <text x="707" y="939" class="mlbl" text-anchor="end">vector</text>
+  <rect x="577" y="961" width="293.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="998" x2="1262" y2="998" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="962" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="974" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="974" class="mlbl">dense: pgvector cosine on child chunks</text>
+  <text x="580" y="990" class="mono">lexical: BM25 on parent chunks (same txn)</text>
+  <g transform="translate(529,998)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">13</text></g>
+  <rect x="1124.3" y="1008" width="125.7" height="18" rx="4" fill="#ffffff"/>
+  <line x1="1257" y1="1030" x2="507" y2="1030" stroke="#2563eb" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ab)"/>
+  <text x="1247" y="1021" class="mlbl" text-anchor="end">two ranked id lists</text>
+  <rect x="652" y="1044" width="245.4" height="20" rx="4" fill="#ffffff"/>
+  <path d="M507,1046 h34 v22 h-32" fill="none" stroke="#1e1b4b" stroke-width="2.1" marker-end="url(#ai)"/>
+  <g transform="translate(559,1057)"><circle r="10" fill="#1e1b4b"/><text x="-7.2" y="4.2" class="badge">14</text></g>
+  <rect x="575" y="1047" width="74" height="17" rx="8.5" fill="#eef2ff" stroke="#c7d2fe"/><text x="612" y="1059" class="pill" text-anchor="middle" style="fill:#3730a3">in-process</text>
+  <text x="655" y="1059" class="mlbl">weighted RRF fusion → top-k parent ids</text>
+  <rect x="577" y="1082" width="195.0" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="1104" x2="1262" y2="1104" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="1083" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="1095" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="1095" class="mlbl">load the top-k parent passages</text>
+  <g transform="translate(529,1104)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">15</text></g>
+  <rect x="652" y="1118" width="265.0" height="36" rx="4" fill="#ffffff"/>
+  <path d="M507,1120 h34 v22 h-32" fill="none" stroke="#1e1b4b" stroke-width="2.1" marker-end="url(#ai)"/>
+  <g transform="translate(559,1131)"><circle r="10" fill="#1e1b4b"/><text x="-7.2" y="4.2" class="badge">16</text></g>
+  <rect x="575" y="1121" width="74" height="17" rx="8.5" fill="#eef2ff" stroke="#c7d2fe"/><text x="612" y="1133" class="pill" text-anchor="middle" style="fill:#3730a3">in-process</text>
+  <text x="655" y="1133" class="mlbl">build the prompt: history + numbered</text>
+  <text x="655" y="1149" class="mono">&lt;document index="N"&gt; passages, fenced</text>
+  <rect x="541" y="1198" width="239.1" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="1220" x2="902" y2="1220" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="544" y="1211" class="mlbl">reserve Groq token budget (TPM / TPD)</text>
+  <g transform="translate(529,1220)"><circle r="10" fill="#dc2626"/><text x="-7.2" y="4.2" class="badge">17</text></g>
+  <rect x="541" y="1244" width="144.6" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="1266" x2="1466" y2="1266" stroke="#f55036" stroke-width="2.1" marker-end="url(#aq)"/>
+  <text x="544" y="1257" class="mlbl">stream chat completion</text>
+  <g transform="translate(529,1266)"><circle r="10" fill="#f55036"/><text x="-7.2" y="4.2" class="badge">18</text></g>
+  <rect x="1378.7" y="1296" width="75.3" height="18" rx="4" fill="#eff6ff"/>
+  <line x1="1461" y1="1318" x2="507" y2="1318" stroke="#f55036" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#aq)"/>
+  <text x="1451" y="1309" class="mlbl" text-anchor="end">token chunk</text>
+  <rect x="341.0" y="1332" width="118.0" height="18" rx="4" fill="#eff6ff"/>
+  <line x1="493" y1="1354" x2="114" y2="1354" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="456" y="1345" class="mlblm" text-anchor="end">{"type":"token"}</text>
+  <g transform="translate(471,1354)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">19</text></g>
+  <rect x="541" y="1394" width="226.5" height="18" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="1416" x2="902" y2="1416" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="544" y="1407" class="mlbl">settle: record the real token count</text>
+  <g transform="translate(529,1416)"><circle r="10" fill="#dc2626"/><text x="-7.2" y="4.2" class="badge">20</text></g>
+  <rect x="250.0" y="1438" width="209.0" height="18" rx="4" fill="#ffffff"/>
+  <line x1="493" y1="1460" x2="114" y2="1460" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="456" y="1451" class="mlblm" text-anchor="end">{"type":"sources"}  citations</text>
+  <g transform="translate(471,1460)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">21</text></g>
+  <rect x="327.0" y="1472" width="132.0" height="18" rx="4" fill="#ffffff"/>
+  <line x1="493" y1="1494" x2="114" y2="1494" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="456" y="1485" class="mlblm" text-anchor="end">{"type":"metrics"}</text>
+  <g transform="translate(471,1494)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">22</text></g>
+  <rect x="348.0" y="1506" width="111.0" height="18" rx="4" fill="#ffffff"/>
+  <line x1="493" y1="1528" x2="114" y2="1528" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="456" y="1519" class="mlblm" text-anchor="end">{"type":"done"}</text>
+  <g transform="translate(471,1528)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">23</text></g>
+  <rect x="208.0" y="1577" width="251.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="493" y1="1614" x2="114" y2="1614" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="456" y="1590" class="mlblm" text-anchor="end">{"type":"error"}</text>
+  <text x="456" y="1606" class="mono" text-anchor="end">message · retry_after? · request_id</text>
+  <g transform="translate(471,1614)"><circle r="10" fill="#dc2626"/><text x="-7.2" y="4.2" class="badge">24</text></g>
+  <rect x="577" y="1649" width="335.0" height="34" rx="4" fill="#ffffff"/>
+  <line x1="507" y1="1686" x2="1262" y2="1686" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <rect x="544" y="1650" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="559" y="1662" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="580" y="1662" class="mlbl">save assistant message + citations + query metric</text>
+  <text x="580" y="1678" class="mono">status complete | error | stopped (client left)</text>
+  <g transform="translate(529,1686)"><circle r="10" fill="#2563eb"/><text x="-7.2" y="4.2" class="badge">25</text></g>
+
+  <line x1="40" y1="1748" x2="1560" y2="1748" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="40" y="1780" class="sect">How to read it</text>
+  <line x1="40" y1="1806" x2="76" y2="1806" stroke="#2563eb" stroke-width="2.1" marker-end="url(#ab)"/>
+  <text x="86" y="1810" class="lbl">call (numbered in time order)</text>
+  <line x1="290" y1="1806" x2="326" y2="1806" stroke="#2563eb" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ab)"/>
+  <text x="336" y="1810" class="lbl">reply / optional</text>
+  <rect x="456" y="1798" width="30" height="17" rx="8.5" fill="#eff6ff" stroke="#93c5fd"/><text x="471" y="1810" class="pill" text-anchor="middle" style="fill:#1d4ed8">DB</text>
+  <text x="494" y="1810" class="lbl">Postgres round trip</text>
+  <rect x="636" y="1798" width="74" height="17" rx="8.5" fill="#eef2ff" stroke="#c7d2fe"/><text x="673" y="1810" class="pill" text-anchor="middle" style="fill:#3730a3">in-process</text>
+  <text x="718" y="1810" class="lbl">no network hop</text>
+  <rect x="830" y="1798" width="14" height="14" rx="3" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="852" y="1810" class="lbl">request thread busy</text>
+  <line x1="1000" y1="1806" x2="1036" y2="1806" stroke="#dc2626" stroke-width="2.1" marker-end="url(#ar)"/>
+  <text x="1046" y="1810" class="lbl">limits and failures</text>
+  <line x1="1190" y1="1806" x2="1226" y2="1806" stroke="#16a34a" stroke-width="2.1" stroke-dasharray="7 5" marker-end="url(#ag)"/>
+  <text x="1236" y="1810" class="lbl">auth</text>
+  <text x="40" y="1844" class="bd">Steps 3–9 run before any byte is streamed, so a bad token, someone else's conversation or a per-user limit comes back as a plain HTTP error (401 / 404 / 429).</text>
+  <text x="40" y="1864" class="bd">The Groq token budget is checked inside the stream, so running out arrives as an error event (so does a chat with no documents in scope). Whatever happens, the assistant message is saved when the stream ends.</text>
+  <text x="40" y="1886" class="mono">src/rag/api/routes_chat.py · src/rag/chat.py · src/rag/pipeline.py · src/rag/store.py · src/rag/llm.py · src/rag/ratelimit.py · src/rag/auth.py · frontend/lib/api.ts</text>
+</svg>

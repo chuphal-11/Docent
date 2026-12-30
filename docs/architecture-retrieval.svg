@@ -1,0 +1,334 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1366" viewBox="0 0 1600 1366" role="img" aria-labelledby="t d">
+  <title id="t">Docent · hybrid retrieval, step by step</title>
+  <desc id="d">A toy example of Docent's hybrid retrieval. The question "How many days of parental leave do I get?" goes to two searches. Keyword search (Okapi BM25 computed in SQL over parent-chunk tsvectors) ranks passages that share the question's exact words and misses a paraphrase. Meaning search (the question embedded, pgvector HNSW nearest child chunks, deduplicated to their parents) also finds the paraphrase "Time off after a baby is born". Weighted reciprocal rank fusion, weight 0.4 for keyword and 0.6 for meaning with c = 10, merges the two ranked lists; the passage ranked second in both lists ends up first. The top k parents (RETRIEVAL_K = 12) are numbered [1] to [k] in the prompt and the LLM cites them. A cross-encoder reranker exists but is off by default.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .zone { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; }
+      .zsub { font-size: 12.5px; fill: #475569; }
+      .ct { font-size: 15px; font-weight: 700; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .body { font-size: 13px; fill: #1e293b; }
+      .q { font-size: 19px; font-weight: 600; fill: #0f172a; }
+      .hit { font-weight: 700; fill: #1d4ed8; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; fill: #334155; }
+      .monob { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; fill: #1e293b; }
+      .formula { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 20px; font-weight: 600; fill: #1e1b4b; }
+      .badge { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .letter { font-size: 12px; font-weight: 700; fill: #334155; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .th { font-size: 12px; font-weight: 700; fill: #475569; }
+      .td { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12.5px; fill: #1e293b; }
+      .tdz { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12.5px; fill: #94a3b8; }
+      .tdb { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #1e1b4b; }
+      .note { font-size: 12.5px; fill: #1e293b; }
+      .noteb { font-size: 12.5px; font-weight: 700; fill: #1e293b; }
+    </style>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e1b4b"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+
+  <!-- canvas -->
+  <rect width="1600" height="1366" rx="18" fill="#ffffff"/>
+  <rect x="0" y="0" width="1600" height="740" rx="18" fill="url(#dots)"/>
+
+  <!-- title -->
+  <text x="40" y="52" class="h1">Docent · hybrid retrieval, step by step</text>
+  <text x="40" y="80" class="sub">One toy question shows why Docent runs two searches and merges their rankings: each finds passages the other misses.</text>
+  <g transform="translate(1214,44)">
+    <rect width="346" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="14" y="11" width="18" height="18" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="18.5" y="24.5" class="letter">A</text>
+    <text x="40" y="24" class="lbl">passage</text>
+    <circle cx="118" cy="20" r="10" fill="#2563eb"/><text x="114.2" y="24.2" class="badge">1</text>
+    <text x="134" y="24" class="lbl">rank in a list</text>
+    <text x="232" y="24" class="lbl"><tspan class="hit">bold</tspan> = exact word</text>
+  </g>
+
+  <!-- ============ QUESTION ============ -->
+  <g filter="url(#sh)"><rect x="440" y="104" width="720" height="74" rx="12" fill="#ffffff" stroke="#93c5fd"/></g>
+  <rect x="440" y="104" width="5" height="74" rx="2" fill="#2563eb"/>
+  <text x="466" y="131" class="zone" style="fill:#1e40af">QUESTION</text>
+  <text x="566" y="132" class="q">“How many days of parental leave do I get?”</text>
+  <text x="466" y="160" class="cs">The same text goes to both searches, which run in one database transaction.</text>
+  <text x="1140" y="160" class="mono" text-anchor="end">src/rag/store.py:202 · retrieve()</text>
+
+  <!-- split arrows -->
+  <path d="M800,178 V196 H410 V218" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+  <path d="M800,196 H1190 V218" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+
+  <!-- ============ LANE 1 · KEYWORD ============ -->
+  <rect x="40" y="222" width="740" height="490" rx="14" fill="#f8fbff" stroke="#93c5fd" stroke-dasharray="6 5"/>
+  <circle cx="72" cy="254" r="11" fill="#2563eb"/><text x="68.2" y="258.3" class="badge">1</text>
+  <text x="92" y="259" class="zone" style="fill:#1e40af">KEYWORD SEARCH · BM25</text>
+  <text x="60" y="284" class="zsub">Okapi BM25, computed in SQL over each parent chunk’s stored tsvector. It rewards exact words.</text>
+
+  <rect x="60" y="298" width="700" height="62" rx="10" fill="#ffffff" stroke="#bfdbfe"/>
+  <text x="76" y="320" class="lbl">question → <tspan class="mono">to_tsvector('english')</tspan> → stemmed terms, OR-ed into one tsquery</text>
+  <g>
+    <rect x="76" y="331" width="62" height="20" rx="5" fill="#eff6ff"/><text x="84" y="345" class="monob">'mani'</text>
+    <rect x="144" y="331" width="54" height="20" rx="5" fill="#eff6ff"/><text x="152" y="345" class="monob">'day'</text>
+    <rect x="204" y="331" width="76" height="20" rx="5" fill="#eff6ff"/><text x="212" y="345" class="monob">'parent'</text>
+    <rect x="286" y="331" width="62" height="20" rx="5" fill="#eff6ff"/><text x="294" y="345" class="monob">'leav'</text>
+    <rect x="354" y="331" width="54" height="20" rx="5" fill="#eff6ff"/><text x="362" y="345" class="monob">'get'</text>
+    <text x="422" y="345" class="lbl">“how”, “of”, “do”, “I” are dropped as stop words</text>
+  </g>
+
+  <text x="60" y="382" class="th">RANK · PASSAGE (PARENT CHUNK)</text>
+  <text x="760" y="382" class="th" text-anchor="end">TERMS MATCHED</text>
+
+  <!-- rows -->
+  <g filter="url(#sh)">
+    <rect x="60" y="392" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="60" y="444" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="60" y="496" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="60" y="548" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <circle cx="84" cy="414" r="11" fill="#2563eb"/><text x="80.2" y="418.3" class="badge">1</text>
+  <rect x="104" y="403" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="110.5" y="418.5" class="letter">C</text>
+  <text x="140" y="419" class="body">“<tspan class="hit">Parental leave</tspan> and shared <tspan class="hit">parental leave</tspan>: the <tspan class="hit">days</tspan> you can <tspan class="hit">get</tspan>”</text>
+  <text x="744" y="419" class="mono" text-anchor="end">4 terms, 2 twice</text>
+
+  <circle cx="84" cy="466" r="11" fill="#2563eb"/><text x="80.2" y="470.3" class="badge">2</text>
+  <rect x="104" y="455" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="110.2" y="470.5" class="letter">A</text>
+  <text x="140" y="471" class="body">“<tspan class="hit">Parental leave</tspan>: 20 paid <tspan class="hit">days</tspan>, taken within a year of the birth”</text>
+  <text x="744" y="471" class="mono" text-anchor="end">3 terms</text>
+
+  <circle cx="84" cy="518" r="11" fill="#2563eb"/><text x="80.2" y="522.3" class="badge">3</text>
+  <rect x="104" y="507" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="110.8" y="522.5" class="letter">E</text>
+  <text x="140" y="523" class="body">“Sick <tspan class="hit">leave</tspan>: self-certify for up to 7 <tspan class="hit">days</tspan>”</text>
+  <text x="744" y="523" class="mono" text-anchor="end">2 terms</text>
+
+  <circle cx="84" cy="570" r="11" fill="#2563eb"/><text x="80.2" y="574.3" class="badge">4</text>
+  <rect x="104" y="559" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="110.2" y="574.5" class="letter">D</text>
+  <text x="140" y="575" class="body">“Annual <tspan class="hit">leave</tspan>: 25 <tspan class="hit">days</tspan> a year, plus public holidays”</text>
+  <text x="744" y="575" class="mono" text-anchor="end">2 terms</text>
+
+  <!-- config chips -->
+  <g>
+    <rect x="60" y="604" width="164" height="24" rx="6" fill="#f1f5f9"/><text x="72" y="620" class="mono">FETCH_K = 20 parents</text>
+    <rect x="232" y="604" width="122" height="24" rx="6" fill="#f1f5f9"/><text x="244" y="620" class="mono">BM25_K1 = 1.5</text>
+    <rect x="362" y="604" width="122" height="24" rx="6" fill="#f1f5f9"/><text x="374" y="620" class="mono">BM25_B = 0.75</text>
+    <rect x="492" y="604" width="268" height="24" rx="6" fill="#f1f5f9"/><text x="504" y="620" class="mono">GIN index on parent_chunks.tsv</text>
+  </g>
+
+  <!-- miss note -->
+  <rect x="60" y="640" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+  <rect x="76" y="651" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="82.2" y="666.5" class="letter">B</text>
+  <text x="110" y="667" class="note"><tspan class="noteb">Misses B and F.</tspan> “Time off after a baby is born…” uses none of the question’s words.</text>
+  <text x="60" y="702" class="mono">src/rag/store.py:54–96 · migrations/versions/0001_initial.py:114, 120</text>
+
+  <!-- ============ LANE 2 · MEANING ============ -->
+  <rect x="820" y="222" width="740" height="490" rx="14" fill="#f8fbff" stroke="#93c5fd" stroke-dasharray="6 5"/>
+  <circle cx="852" cy="254" r="11" fill="#2563eb"/><text x="847.7" y="258.3" class="badge">2</text>
+  <text x="872" y="259" class="zone" style="fill:#1e40af">MEANING SEARCH · VECTORS</text>
+  <text x="840" y="284" class="zsub">The question becomes a vector; pgvector’s HNSW index finds the nearest child chunks by meaning.</text>
+
+  <rect x="840" y="298" width="700" height="62" rx="10" fill="#ffffff" stroke="#bfdbfe"/>
+  <text x="856" y="320" class="lbl">QUERY_INSTRUCTION + question → <tspan class="mono">BAAI/bge-small-en-v1.5</tspan> → vector(384)</text>
+  <text x="856" y="345" class="monob">nearest max(CHILD_FETCH_K, 3·k) = max(48, 36) = 48 children · cosine &lt;=&gt;</text>
+
+  <text x="840" y="382" class="th">CHILD CHUNKS, NEAREST FIRST</text>
+  <text x="1540" y="382" class="th" text-anchor="end">→ PARENT · RANK</text>
+
+  <g filter="url(#sh)">
+    <rect x="840" y="392" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="840" y="444" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="840" y="496" width="700" height="44" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="840" y="548" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="840" y="600" width="700" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <!-- row 1 -->
+  <text x="858" y="419" class="mono">#1</text>
+  <text x="890" y="419" class="body">“Time off after a baby is born can be split between both partners”</text>
+  <rect x="1470" y="403" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1476.2" y="418.5" class="letter">B</text>
+  <circle cx="1516" cy="414" r="11" fill="#2563eb"/><text x="1512.2" y="418.3" class="badge">1</text>
+  <!-- row 2 -->
+  <text x="858" y="471" class="mono">#2</text>
+  <text x="890" y="471" class="body">“…20 paid days, taken within a year of the birth”</text>
+  <rect x="1470" y="455" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1476.2" y="470.5" class="letter">A</text>
+  <circle cx="1516" cy="466" r="11" fill="#2563eb"/><text x="1512.2" y="470.3" class="badge">2</text>
+  <!-- row 3 (duplicate) -->
+  <text x="858" y="523" class="mono" style="fill:#94a3b8">#3</text>
+  <text x="890" y="523" class="body" style="fill:#94a3b8">“…either partner can take it in up to three blocks”</text>
+  <text x="1458" y="523" class="lbl" text-anchor="end" style="fill:#64748b">also from B · already listed, dropped</text>
+  <rect x="1470" y="507" width="22" height="22" rx="5" fill="#f8fafc" stroke="#e2e8f0"/><text x="1476.2" y="522.5" class="letter" style="fill:#94a3b8">B</text>
+  <circle cx="1516" cy="518" r="11" fill="#ffffff" stroke="#cbd5e1"/><text x="1512.5" y="522.3" class="badge" style="fill:#94a3b8">–</text>
+  <!-- row 4 -->
+  <text x="858" y="575" class="mono">#4</text>
+  <text x="890" y="575" class="body">“Returning to work after maternity or paternity”</text>
+  <rect x="1470" y="559" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1476.8" y="574.5" class="letter">F</text>
+  <circle cx="1516" cy="570" r="11" fill="#2563eb"/><text x="1512.2" y="574.3" class="badge">3</text>
+  <!-- row 5 -->
+  <text x="858" y="627" class="mono">#5</text>
+  <text x="890" y="627" class="body">“Shared parental leave lets both parents split the time off”</text>
+  <rect x="1470" y="611" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1476.5" y="626.5" class="letter">C</text>
+  <circle cx="1516" cy="622" r="11" fill="#2563eb"/><text x="1512.2" y="626.3" class="badge">4</text>
+
+  <!-- find note -->
+  <rect x="840" y="654" width="700" height="34" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="856" y="676" class="note"><tspan class="noteb">Finds B.</tspan> Meaning matches without shared words. Misses D and E: shared words, different topic.</text>
+  <text x="840" y="702" class="mono">src/rag/store.py:41–52, 141–153 · 0001_initial.py:130, 137 · hnsw.ef_search = max(100, 48)</text>
+
+  <!-- merge arrows -->
+  <path d="M410,712 V730 H1190 V712" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+  <path d="M800,730 V752" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+  <text x="812" y="748" class="lbl">two ranked lists of parent ids</text>
+
+  <!-- ============ FUSION ============ -->
+  <g filter="url(#sh)"><rect x="40" y="756" width="1520" height="354" rx="12" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <rect x="40" y="756" width="1520" height="5" rx="2" fill="#1e1b4b"/>
+  <circle cx="72" cy="792" r="11" fill="#1e1b4b"/><text x="68.2" y="796.3" class="badge">3</text>
+  <text x="92" y="798" class="ct">Reciprocal Rank Fusion · merge by rank, not by raw score</text>
+  <text x="92" y="818" class="cs">BM25 scores and cosine distances aren’t on the same scale, so fusion uses only each passage’s position in each list.</text>
+
+  <!-- formula panel -->
+  <rect x="60" y="836" width="560" height="254" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="80" y="878" class="formula">score(p) = Σ  w / (rank + c)</text>
+  <text x="80" y="902" class="cs">summed over the two lists; a list that doesn’t contain p adds 0</text>
+  <g>
+    <rect x="80" y="918" width="312" height="26" rx="6" fill="#ffffff" stroke="#e2e8f0"/><text x="92" y="935" class="mono">w keyword = 1 − DENSE_WEIGHT = 0.4</text>
+    <rect x="80" y="950" width="312" height="26" rx="6" fill="#ffffff" stroke="#e2e8f0"/><text x="92" y="967" class="mono">w meaning = DENSE_WEIGHT     = 0.6</text>
+    <rect x="404" y="918" width="196" height="26" rx="6" fill="#ffffff" stroke="#e2e8f0"/><text x="416" y="935" class="mono">c = RRF_C = 10</text>
+    <rect x="404" y="950" width="196" height="26" rx="6" fill="#ffffff" stroke="#e2e8f0"/><text x="416" y="967" class="mono">rank starts at 1</text>
+  </g>
+  <text x="80" y="1000" class="cs">Ties keep first-seen order, keyword list first. A small c keeps</text>
+  <text x="80" y="1018" class="cs">a top rank decisive (LangChain’s default is 60).</text>
+  <text x="80" y="1042" class="mono">src/rag/store.py:167–174 fuse() · config.py:209, 215</text>
+
+  <!-- worked table -->
+  <text x="660" y="858" class="th">PASSAGE</text>
+  <text x="868" y="858" class="th" text-anchor="middle">KEYWORD RANK</text>
+  <text x="986" y="858" class="th" text-anchor="middle">0.4 / (r + 10)</text>
+  <text x="1108" y="858" class="th" text-anchor="middle">MEANING RANK</text>
+  <text x="1226" y="858" class="th" text-anchor="middle">0.6 / (r + 10)</text>
+  <text x="1352" y="858" class="th" text-anchor="middle">RRF SCORE</text>
+  <text x="1474" y="858" class="th" text-anchor="middle">FINAL</text>
+  <line x1="650" y1="868" x2="1540" y2="868" stroke="#cbd5e1"/>
+
+  <rect x="650" y="872" width="890" height="30" rx="6" fill="#eff6ff"/>
+  <g>
+    <rect x="660" y="876" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.2" y="891.5" class="letter">A</text>
+    <text x="692" y="892" class="body">20 paid days</text>
+    <text x="868" y="892" class="td" text-anchor="middle">2</text>
+    <text x="986" y="892" class="td" text-anchor="middle">0.0333</text>
+    <text x="1108" y="892" class="td" text-anchor="middle">2</text>
+    <text x="1226" y="892" class="td" text-anchor="middle">0.0500</text>
+    <text x="1352" y="892" class="tdb" text-anchor="middle">0.0833</text>
+    <text x="1474" y="892" class="tdb" text-anchor="middle">[1]</text>
+  </g>
+  <g>
+    <rect x="660" y="910" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.5" y="925.5" class="letter">C</text>
+    <text x="692" y="926" class="body">leave FAQ</text>
+    <text x="868" y="926" class="td" text-anchor="middle">1</text>
+    <text x="986" y="926" class="td" text-anchor="middle">0.0364</text>
+    <text x="1108" y="926" class="td" text-anchor="middle">4</text>
+    <text x="1226" y="926" class="td" text-anchor="middle">0.0429</text>
+    <text x="1352" y="926" class="tdb" text-anchor="middle">0.0792</text>
+    <text x="1474" y="926" class="td" text-anchor="middle">[2]</text>
+  </g>
+  <g>
+    <rect x="660" y="944" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.2" y="959.5" class="letter">B</text>
+    <text x="692" y="960" class="body">baby time off</text>
+    <text x="868" y="960" class="tdz" text-anchor="middle">–</text>
+    <text x="986" y="960" class="tdz" text-anchor="middle">0</text>
+    <text x="1108" y="960" class="td" text-anchor="middle">1</text>
+    <text x="1226" y="960" class="td" text-anchor="middle">0.0545</text>
+    <text x="1352" y="960" class="tdb" text-anchor="middle">0.0545</text>
+    <text x="1474" y="960" class="td" text-anchor="middle">[3]</text>
+  </g>
+  <g>
+    <rect x="660" y="978" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.8" y="993.5" class="letter">F</text>
+    <text x="692" y="994" class="body">return to work</text>
+    <text x="868" y="994" class="tdz" text-anchor="middle">–</text>
+    <text x="986" y="994" class="tdz" text-anchor="middle">0</text>
+    <text x="1108" y="994" class="td" text-anchor="middle">3</text>
+    <text x="1226" y="994" class="td" text-anchor="middle">0.0462</text>
+    <text x="1352" y="994" class="tdb" text-anchor="middle">0.0462</text>
+    <text x="1474" y="994" class="td" text-anchor="middle">[4]</text>
+  </g>
+  <g>
+    <rect x="660" y="1012" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.8" y="1027.5" class="letter">E</text>
+    <text x="692" y="1028" class="body">sick leave</text>
+    <text x="868" y="1028" class="td" text-anchor="middle">3</text>
+    <text x="986" y="1028" class="td" text-anchor="middle">0.0308</text>
+    <text x="1108" y="1028" class="tdz" text-anchor="middle">–</text>
+    <text x="1226" y="1028" class="tdz" text-anchor="middle">0</text>
+    <text x="1352" y="1028" class="tdb" text-anchor="middle">0.0308</text>
+    <text x="1474" y="1028" class="td" text-anchor="middle">[5]</text>
+  </g>
+  <g>
+    <rect x="660" y="1046" width="22" height="22" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="666.2" y="1061.5" class="letter">D</text>
+    <text x="692" y="1062" class="body">annual leave</text>
+    <text x="868" y="1062" class="td" text-anchor="middle">4</text>
+    <text x="986" y="1062" class="td" text-anchor="middle">0.0286</text>
+    <text x="1108" y="1062" class="tdz" text-anchor="middle">–</text>
+    <text x="1226" y="1062" class="tdz" text-anchor="middle">0</text>
+    <text x="1352" y="1062" class="tdb" text-anchor="middle">0.0286</text>
+    <text x="1474" y="1062" class="td" text-anchor="middle">[6]</text>
+  </g>
+
+  <!-- takeaway -->
+  <rect x="650" y="1078" width="890" height="12" fill="none"/>
+  <text x="660" y="1094" class="note"><tspan class="noteb">A wins.</tspan> It is only 2nd in each list, yet beats C (1st for keywords) and B (1st for meaning): both searches agree on it.</text>
+
+  <!-- ============ OUTPUT ============ -->
+  <path d="M200,1110 V1144" fill="none" stroke="#1e1b4b" stroke-width="2.2" marker-end="url(#an)"/>
+
+  <!-- rerank (optional, off) -->
+  <rect x="40" y="1148" width="320" height="180" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 5"/>
+  <text x="60" y="1178" class="ct" style="fill:#475569">Optional rerank</text>
+  <text x="60" y="1200" class="cs"><tspan style="font-weight:700">Off by default:</tspan> <tspan class="mono">RERANK = false</tspan></text>
+  <text x="60" y="1224" class="cs">When on, a cross-encoder rescores</text>
+  <text x="60" y="1242" class="cs">the fused passages and keeps the top k.</text>
+  <text x="60" y="1268" class="mono">cross-encoder/ms-marco-MiniLM-L6-v2</text>
+  <text x="60" y="1310" class="mono">store.py:227–231 · config.py:191</text>
+
+  <line x1="360" y1="1238" x2="398" y2="1238" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ak)"/>
+
+  <!-- top-k -->
+  <g filter="url(#sh)"><rect x="402" y="1148" width="360" height="180" rx="12" fill="#ffffff" stroke="#93c5fd"/></g>
+  <rect x="402" y="1148" width="5" height="180" rx="2" fill="#2563eb"/>
+  <circle cx="434" cy="1176" r="11" fill="#2563eb"/><text x="430.2" y="1180.3" class="badge">4</text>
+  <text x="454" y="1181" class="ct">Top k parents, numbered</text>
+  <text x="424" y="1204" class="cs"><tspan class="mono">k = RETRIEVAL_K = 12</tspan> · this toy has only 6</text>
+  <g>
+    <text x="424" y="1234" class="monob">[1]</text><text x="456" y="1234" class="letter">A</text><text x="474" y="1234" class="body">20 paid days</text>
+    <text x="424" y="1256" class="monob">[2]</text><text x="456" y="1256" class="letter">C</text><text x="474" y="1256" class="body">leave FAQ</text>
+    <text x="424" y="1278" class="monob">[3]</text><text x="456" y="1278" class="letter">B</text><text x="474" y="1278" class="body">baby time off</text>
+    <text x="596" y="1234" class="monob">[4]</text><text x="628" y="1234" class="letter">F</text><text x="646" y="1234" class="body">return to work</text>
+    <text x="596" y="1256" class="monob">[5]</text><text x="628" y="1256" class="letter">E</text><text x="646" y="1256" class="body">sick leave</text>
+    <text x="596" y="1278" class="monob">[6]</text><text x="628" y="1278" class="letter">D</text><text x="646" y="1278" class="body">annual leave</text>
+  </g>
+  <text x="424" y="1310" class="mono">store.py:232 docs[:k] · pipeline.py:114</text>
+
+  <line x1="762" y1="1238" x2="800" y2="1238" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+
+  <!-- prompt -->
+  <g filter="url(#sh)"><rect x="804" y="1148" width="380" height="180" rx="12" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <text x="824" y="1178" class="ct">Prompt to the LLM</text>
+  <rect x="824" y="1190" width="340" height="102" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="836" y="1210" class="mono">&lt;context&gt;</text>
+  <text x="836" y="1228" class="mono">&lt;document index="1" source="leave-policy.pdf"&gt;</text>
+  <text x="836" y="1246" class="mono" style="fill:#64748b">Parental leave: 20 paid days, …</text>
+  <text x="836" y="1264" class="mono">&lt;/document&gt; … &lt;document index="6" …&gt;</text>
+  <text x="836" y="1282" class="mono">&lt;/context&gt;  + the user’s question</text>
+  <text x="824" y="1310" class="mono">llm.py:147–159 format_context()</text>
+
+  <line x1="1184" y1="1238" x2="1222" y2="1238" stroke="#2563eb" stroke-width="2.2" marker-end="url(#ab)"/>
+
+  <!-- answer -->
+  <g filter="url(#sh)"><rect x="1226" y="1148" width="334" height="180" rx="12" fill="#ffffff" stroke="#cbd5e1"/></g>
+  <rect x="1226" y="1148" width="5" height="180" rx="2" fill="#f55036"/>
+  <text x="1248" y="1178" class="ct">Answer with citations</text>
+  <text x="1248" y="1206" class="body">“You get 20 paid days of parental</text>
+  <text x="1248" y="1226" class="body">leave <tspan class="hit">[1]</tspan>, and the time off can be split</text>
+  <text x="1248" y="1246" class="body">with your partner <tspan class="hit">[3]</tspan>.”</text>
+  <text x="1248" y="1274" class="cs">Each [N] points to the N-th source</text>
+  <text x="1248" y="1292" class="cs">shown with the answer.</text>
+  <text x="1248" y="1314" class="mono">llm.py:38–41 · cite as [N]</text>
+</svg>

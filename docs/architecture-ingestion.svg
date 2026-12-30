@@ -1,0 +1,282 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1310" viewBox="0 0 1600 1310" role="img" aria-labelledby="t d">
+  <title id="t">Docent · how an uploaded file becomes searchable</title>
+  <desc id="d">The ingestion pipeline in seven steps. 1 Upload: the API validates the file, skips duplicates by SHA-256, stores the original in Supabase Storage and creates a document version and an ingestion job, both queued. 2 A worker claims the job from a Postgres table with FOR UPDATE SKIP LOCKED; stale locks are claimed again, up to 3 attempts. 3 The file is parsed to Markdown with pypdf, python-docx, python-pptx or markdownify (docling optional in the full build). 4 Normalize removes NUL bytes and extra whitespace and attaches metadata. 5 The text is split into parent chunks (up to 1500 characters, overlap 200) and child chunks (up to 300 characters, overlap 60), shown with an invented employee-handbook leave policy: a question matches a small child, and the LLM reads its whole parent. 6 Each child is embedded with BAAI/bge-small-en-v1.5 into a 384-dimensional vector. 7 In one transaction parent_chunks (with a generated tsvector for BM25) and child_chunks (with vectors under an HNSW index) are written as inactive, the version becomes ready and, if newer, current. Until then, and if it fails, the previous version keeps answering.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+      .h1 { font-size: 30px; font-weight: 700; }
+      .sub { font-size: 15px; fill: #475569; }
+      .ct { font-size: 15px; font-weight: 700; }
+      .cs { font-size: 12.5px; fill: #475569; }
+      .step { font-size: 12.5px; fill: #1e293b; }
+      .chipt { font-size: 12.5px; font-weight: 600; }
+      .chips { font-size: 11.5px; font-weight: 400; fill: #64748b; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 400; fill: #334155; }
+      .monob { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .code { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; fill: #e0e7ff; }
+      .src { font-family: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 11px; fill: #475569; }
+      .badge { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .tag { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .lbl { font-size: 12px; fill: #475569; }
+      .bt { font-size: 13.5px; font-weight: 700; }
+      .kick { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
+      .pill { font-size: 11px; font-weight: 600; }
+    </style>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#e2e8f0"/></pattern>
+  </defs>
+
+  <rect width="1600" height="1310" rx="18" fill="#ffffff"/>
+  <rect x="0" y="100" width="1600" height="1210" rx="18" fill="url(#dots)"/>
+
+  <!-- title -->
+  <text x="40" y="52" class="h1">Docent · how an uploaded file becomes searchable</text>
+  <text x="40" y="80" class="sub">The ingestion pipeline, from the upload request to indexed chunks, with a worked example of parent and child chunking.</text>
+  <g transform="translate(1104,104)">
+    <rect width="456" height="34" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+    <line x1="14" y1="17" x2="42" y2="17" stroke="#ea580c" stroke-width="2.6"/><text x="50" y="21" class="lbl">ingestion steps 1–7</text>
+    <line x1="176" y1="17" x2="204" y2="17" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/><text x="212" y="21" class="lbl">retry / failure</text>
+    <rect x="316" y="9" width="22" height="16" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-dasharray="4 3"/><text x="346" y="21" class="lbl">question-time view</text>
+  </g>
+
+  <!-- ================= ROW 1 : steps 1-4 ================= -->
+  <!-- 1 Upload -->
+  <g filter="url(#sh)"><rect x="40" y="150" width="356" height="318" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="40" y="150" width="356" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(66,183)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">1</text></g>
+  <text x="86" y="188" class="ct">Upload</text>
+  <text x="60" y="210" class="cs">The API stores the file and answers at once</text>
+  <rect x="60" y="222" width="194" height="24" rx="6" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="70" y="238" class="mono">POST /documents → 202</text>
+  <text x="60" y="268" class="step">• Checks type, size limit and magic bytes</text>
+  <text x="60" y="288" class="step">• SHA-256 of the bytes: a duplicate in the</text>
+  <text x="72" y="306" class="step">same library is reported, not re-ingested</text>
+  <text x="60" y="326" class="step">• Original bytes → <tspan font-weight="700">Supabase Storage</tspan></text>
+  <text x="60" y="350" class="lbl">New rows in Postgres, one transaction:</text>
+  <rect x="60" y="358" width="316" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="70" y="374" class="mono">documents</text>
+  <text x="366" y="374" class="chips" text-anchor="end">title · file_type</text>
+  <rect x="60" y="386" width="316" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="70" y="402" class="mono">document_versions</text>
+  <rect x="262" y="390" width="108" height="16" rx="8" fill="#ffedd5"/><text x="316" y="402" class="pill" style="fill:#9a3412" text-anchor="middle">status = queued</text>
+  <rect x="60" y="414" width="316" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="70" y="430" class="mono">ingestion_jobs</text>
+  <rect x="262" y="418" width="108" height="16" rx="8" fill="#ffedd5"/><text x="316" y="430" class="pill" style="fill:#9a3412" text-anchor="middle">status = queued</text>
+  <text x="60" y="456" class="src">api/routes_library.py · library.py</text>
+
+  <!-- 2 Claim -->
+  <g filter="url(#sh)"><rect x="428" y="150" width="356" height="318" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="428" y="150" width="356" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(454,183)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">2</text></g>
+  <text x="474" y="188" class="ct">Worker claims the job</text>
+  <text x="448" y="210" class="cs">The queue is a Postgres table, not Redis</text>
+  <rect x="448" y="222" width="316" height="72" rx="8" fill="#1e1b4b"/>
+  <text x="462" y="242" class="code">UPDATE ingestion_jobs SET status='running'</text>
+  <text x="462" y="260" class="code">WHERE id = (SELECT id … ORDER BY id</text>
+  <text x="462" y="278" class="code">  <tspan style="fill:#fdba74" font-weight="700">FOR UPDATE SKIP LOCKED</tspan> LIMIT 1)</text>
+  <text x="448" y="320" class="step">• SKIP LOCKED: many workers can poll the</text>
+  <text x="460" y="338" class="step">table and no job is ever taken twice</text>
+  <text x="448" y="360" class="step">• Lock older than 900 s (worker died) →</text>
+  <text x="460" y="378" class="step">claimed again; at most 3 attempts</text>
+  <text x="448" y="400" class="step">• Unparseable file → <tspan style="fill:#b91c1c" font-weight="600">failed</tspan> at once; other</text>
+  <text x="460" y="418" class="step">errors → re-queued with a backoff</text>
+  <text x="448" y="456" class="src">worker.py · claim() · run_once()</text>
+
+  <!-- 3 Parse -->
+  <g filter="url(#sh)"><rect x="816" y="150" width="356" height="318" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="816" y="150" width="356" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(842,183)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">3</text></g>
+  <text x="862" y="188" class="ct">Parse to Markdown</text>
+  <text x="836" y="210" class="cs">Every file type becomes one Markdown string</text>
+  <g>
+    <rect x="836" y="224" width="58" height="26" rx="6" fill="#fff7ed" stroke="#fed7aa"/><text x="865" y="241" class="mono" text-anchor="middle">.pdf</text>
+    <text x="906" y="241" class="chipt">pypdf <tspan class="chips">· plain text, in page order</tspan></text>
+    <rect x="836" y="256" width="58" height="26" rx="6" fill="#fff7ed" stroke="#fed7aa"/><text x="865" y="273" class="mono" text-anchor="middle">.docx</text>
+    <text x="906" y="273" class="chipt">python-docx <tspan class="chips">· headings, lists, tables</tspan></text>
+    <rect x="836" y="288" width="58" height="26" rx="6" fill="#fff7ed" stroke="#fed7aa"/><text x="865" y="305" class="mono" text-anchor="middle">.pptx</text>
+    <text x="906" y="305" class="chipt">python-pptx <tspan class="chips">· slide text, tables</tspan></text>
+    <rect x="836" y="320" width="58" height="26" rx="6" fill="#fff7ed" stroke="#fed7aa"/><text x="865" y="337" class="mono" text-anchor="middle">.html</text>
+    <text x="906" y="337" class="chipt">markdownify <tspan class="chips">· # headings, - bullets</tspan></text>
+    <rect x="836" y="352" width="58" height="26" rx="6" fill="#fff7ed" stroke="#fed7aa"/><text x="865" y="369" class="mono" text-anchor="middle">.md</text>
+    <text x="906" y="369" class="chipt">as-is <tspan class="chips">· already Markdown</tspan></text>
+  </g>
+  <rect x="836" y="390" width="316" height="46" rx="8" fill="#ffffff" stroke="#fdba74" stroke-dasharray="5 4"/>
+  <text x="850" y="409" class="chipt">Optional <tspan class="mono">PARSER_BACKEND=docling</tspan></text>
+  <text x="850" y="427" class="chips">layout-aware tables and reading order · full build</text>
+  <text x="836" y="456" class="src">parsers.py · DocumentParser.parse()</text>
+
+  <!-- 4 Normalize -->
+  <g filter="url(#sh)"><rect x="1204" y="150" width="356" height="318" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="1204" y="150" width="356" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(1230,183)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">4</text></g>
+  <text x="1250" y="188" class="ct">Normalize</text>
+  <text x="1224" y="210" class="cs">Tidy the whitespace, attach metadata</text>
+  <text x="1224" y="240" class="step">• Drop NUL bytes (Postgres text columns</text>
+  <text x="1236" y="258" class="step">reject them)</text>
+  <text x="1224" y="280" class="step">• Strip trailing spaces on every line</text>
+  <text x="1224" y="302" class="step">• Collapse 3+ newlines to one blank line</text>
+  <text x="1224" y="324" class="step">• Trim the start and the end</text>
+  <text x="1224" y="350" class="lbl">Metadata attached to the document:</text>
+  <rect x="1224" y="358" width="152" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/><text x="1236" y="374" class="mono">source</text>
+  <rect x="1388" y="358" width="152" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/><text x="1400" y="374" class="mono">file_type</text>
+  <rect x="1224" y="386" width="152" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/><text x="1236" y="402" class="mono">content_hash</text>
+  <rect x="1388" y="386" width="152" height="24" rx="6" fill="#f8fafc" stroke="#e2e8f0"/><text x="1400" y="402" class="mono">ingested_at</text>
+  <text x="1224" y="430" class="cs">Words are never rewritten, only whitespace.</text>
+  <text x="1224" y="456" class="src">normalize.py · to_document()</text>
+
+  <!-- row-1 arrows -->
+  <line x1="398" y1="309" x2="424" y2="309" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+  <line x1="786" y1="309" x2="812" y2="309" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+  <line x1="1174" y1="309" x2="1200" y2="309" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+
+  <!-- row 1 -> row 2 -->
+  <path d="M1382,470 V492 H210 V514" fill="none" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+  <rect x="716" y="481" width="168" height="22" rx="11" fill="#ffffff" stroke="#fdba74"/>
+  <text x="800" y="496" class="lbl" text-anchor="middle">Markdown + metadata</text>
+
+  <!-- ================= ROW 2 : step 5 worked example ================= -->
+  <g filter="url(#sh)"><rect x="40" y="518" width="1028" height="420" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="40" y="518" width="1028" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(66,551)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">5</text></g>
+  <text x="86" y="556" class="ct">Split into parents and children · worked example</text>
+  <text x="60" y="578" class="cs">An invented page from an “Employee Handbook”. One parent chunk contains several small child chunks.</text>
+
+  <!-- parent box -->
+  <rect x="60" y="594" width="548" height="290" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="76" y="616" class="kick" style="fill:#9a3412">PARENT CHUNK P7</text>
+  <text x="592" y="616" class="lbl" text-anchor="end">shortened for the diagram</text>
+
+  <rect x="76" y="628" width="516" height="74" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <rect x="86" y="638" width="30" height="18" rx="9" fill="#ea580c"/><text x="101" y="651" class="tag" text-anchor="middle">C1</text>
+  <text x="128" y="651" class="monob">## 4. Annual leave</text>
+  <text x="128" y="671" class="step">Full-time employees earn 1.5 days of paid leave for each full</text>
+  <text x="128" y="689" class="step">month worked, up to 18 days a year.</text>
+
+  <rect x="76" y="710" width="516" height="54" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <rect x="86" y="720" width="30" height="18" rx="9" fill="#ea580c"/><text x="101" y="733" class="tag" text-anchor="middle">C2</text>
+  <text x="128" y="733" class="step">Book leave in the HR portal; your line manager approves it.</text>
+  <text x="128" y="751" class="step">Requests need at least two weeks’ notice.</text>
+
+  <rect x="76" y="772" width="516" height="54" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>
+  <rect x="86" y="782" width="30" height="18" rx="9" fill="#ea580c"/><text x="101" y="795" class="tag" text-anchor="middle">C3</text>
+  <text x="128" y="795" class="step">Up to 5 unused days carry over into the next year;</text>
+  <text x="128" y="813" class="step">any remaining days lapse on 31 March.</text>
+  <text x="582" y="795" class="pill" style="fill:#1d4ed8" text-anchor="end">best match</text>
+
+  <rect x="76" y="834" width="516" height="36" rx="8" fill="#ffffff" stroke="#fdba74"/>
+  <rect x="86" y="843" width="30" height="18" rx="9" fill="#ea580c"/><text x="101" y="856" class="tag" text-anchor="middle">C4</text>
+  <text x="128" y="856" class="step">Part-time staff earn leave pro rata to their contracted hours.</text>
+
+  <!-- explanation -->
+  <text x="636" y="616" class="bt">Why two sizes?</text>
+  <rect x="636" y="632" width="14" height="14" rx="3" fill="#ffffff" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="660" y="644" class="chipt">Child chunk <tspan class="mono" dx="6">≤ 300 chars · overlap 60</tspan></text>
+  <text x="660" y="664" class="cs">Small and specific, so its vector is precise.</text>
+  <text x="660" y="682" class="cs">Only children are embedded and vector-searched.</text>
+  <rect x="636" y="702" width="14" height="14" rx="3" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="660" y="714" class="chipt">Parent chunk <tspan class="mono" dx="6">≤ 1,500 chars · overlap 200</tspan></text>
+  <text x="660" y="734" class="cs">Big enough to read: the LLM gets the parent.</text>
+  <text x="660" y="752" class="cs">Every child row keeps a link to its parent.</text>
+
+  <rect x="636" y="774" width="412" height="110" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="652" y="797" class="kick" style="fill:#1d4ed8">LATER, AT QUESTION TIME</text>
+  <text x="1034" y="798" class="bt" style="fill:#1d4ed8" text-anchor="end">Match small, read big.</text>
+  <text x="652" y="822" class="step" font-style="italic">“How many unused days can I carry over?”</text>
+  <text x="652" y="844" class="step">→ closest child vector: <tspan font-weight="700">C3</tspan></text>
+  <text x="652" y="866" class="step">→ the LLM reads the whole parent <tspan font-weight="700">P7</tspan>, rules and all</text>
+
+  <text x="60" y="918" class="src">chunking.py · build_splitters()</text>
+  <text x="290" y="918" class="cs">Splits at paragraphs, then lines, then words. Heading-aware options exist behind flags, off by default.</text>
+
+  <!-- split -> embed -->
+  <line x1="1070" y1="720" x2="1096" y2="720" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+
+  <!-- ================= ROW 2 : step 6 embed ================= -->
+  <g filter="url(#sh)"><rect x="1100" y="518" width="460" height="420" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="1100" y="518" width="460" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(1126,551)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">6</text></g>
+  <text x="1146" y="556" class="ct">Embed each child</text>
+  <text x="1120" y="578" class="cs">Each child text becomes 384 numbers that encode its meaning</text>
+  <rect x="1120" y="592" width="420" height="44" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="1134" y="610" class="monob">BAAI/bge-small-en-v1.5</text>
+  <text x="1134" y="627" class="chips">fastembed · ONNX Runtime · in-process, no API key</text>
+  <text x="1540" y="610" class="chips" text-anchor="end" font-style="italic">values illustrative</text>
+    <rect x="1120" y="652" width="30" height="18" rx="9" fill="#ea580c"/><text x="1135" y="665" class="tag" text-anchor="middle">C1</text><text x="1164" y="662" class="mono">[ 0.12, −0.03, 0.27, 0.08, −0.15, … ]</text><rect x="1164" y="667" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1175" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1186" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1197" y="667" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1208" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1219" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1230" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1241" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1252" y="667" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1263" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1274" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1285" y="667" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1296" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1307" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1318" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1329" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1340" y="667" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1351" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1362" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1373" y="667" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1384" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1395" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1406" y="667" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1417" y="667" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1428" y="667" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1439" y="667" width="10" height="9" rx="1.5" fill="#ffedd5"/><text x="1454" y="675" class="lbl">…</text><text x="1540" y="666" class="mono" text-anchor="end">384-d</text>
+    <rect x="1120" y="690" width="30" height="18" rx="9" fill="#ea580c"/><text x="1135" y="703" class="tag" text-anchor="middle">C2</text><text x="1164" y="700" class="mono">[ −0.07, 0.19, 0.02, −0.11, 0.24, … ]</text><rect x="1164" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1175" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1186" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1197" y="705" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1208" y="705" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1219" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1230" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1241" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1252" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1263" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1274" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1285" y="705" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1296" y="705" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1307" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1318" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1329" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1340" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1351" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1362" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1373" y="705" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1384" y="705" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1395" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1406" y="705" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1417" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1428" y="705" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1439" y="705" width="10" height="9" rx="1.5" fill="#ffedd5"/><text x="1454" y="713" class="lbl">…</text><text x="1540" y="704" class="mono" text-anchor="end">384-d</text>
+    <rect x="1112" y="722" width="436" height="36" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <rect x="1120" y="728" width="30" height="18" rx="9" fill="#ea580c"/><text x="1135" y="741" class="tag" text-anchor="middle">C3</text><text x="1164" y="738" class="mono">[ 0.05, 0.31, −0.09, 0.14, 0.01, … ]</text><rect x="1164" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1175" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1186" y="743" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1197" y="743" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1208" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1219" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1230" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1241" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1252" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1263" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1274" y="743" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1285" y="743" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1296" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1307" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1318" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1329" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1340" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1351" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1362" y="743" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1373" y="743" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1384" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1395" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1406" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1417" y="743" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1428" y="743" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1439" y="743" width="10" height="9" rx="1.5" fill="#ffedd5"/><text x="1454" y="751" class="lbl">…</text><text x="1540" y="742" class="mono" text-anchor="end">384-d</text>
+    <rect x="1120" y="766" width="30" height="18" rx="9" fill="#ea580c"/><text x="1135" y="779" class="tag" text-anchor="middle">C4</text><text x="1164" y="776" class="mono">[ 0.21, −0.12, 0.06, 0.18, −0.04, … ]</text><rect x="1164" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1175" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1186" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1197" y="781" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1208" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1219" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1230" y="781" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1241" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1252" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1263" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1274" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1285" y="781" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1296" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1307" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1318" y="781" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1329" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1340" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1351" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1362" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1373" y="781" width="10" height="9" rx="1.5" fill="#fff7ed"/><rect x="1384" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1395" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><rect x="1406" y="781" width="10" height="9" rx="1.5" fill="#fb923c"/><rect x="1417" y="781" width="10" height="9" rx="1.5" fill="#fed7aa"/><rect x="1428" y="781" width="10" height="9" rx="1.5" fill="#fdba74"/><rect x="1439" y="781" width="10" height="9" rx="1.5" fill="#ffedd5"/><text x="1454" y="789" class="lbl">…</text><text x="1540" y="780" class="mono" text-anchor="end">384-d</text>
+  <text x="1120" y="830" class="step">• L2-normalised; documents are embedded as-is,</text>
+  <text x="1132" y="848" class="step">queries get an instruction prefix</text>
+  <text x="1120" y="870" class="step">• One shared model: chat uses the same instance,</text>
+  <text x="1132" y="888" class="step">and a waiting query goes before the next batch</text>
+  <text x="1120" y="918" class="src">embeddings.py · ingest.py process_version()</text>
+
+  <!-- row 2 -> row 3 -->
+  <path d="M1330,940 V962 H210 V984" fill="none" stroke="#ea580c" stroke-width="2.2" marker-end="url(#ao)"/>
+  <rect x="716" y="951" width="168" height="22" rx="11" fill="#ffffff" stroke="#fdba74"/>
+  <text x="800" y="966" class="lbl" text-anchor="middle">chunks + vectors</text>
+
+  <!-- ================= ROW 3 : step 7 write ================= -->
+  <g filter="url(#sh)"><rect x="40" y="988" width="1520" height="300" rx="12" fill="#ffffff" stroke="#fdba74"/></g>
+  <rect x="40" y="988" width="1520" height="5" rx="2" fill="#ea580c"/>
+  <g transform="translate(66,1021)"><circle r="11" fill="#ea580c"/><text y="4.3" class="badge" text-anchor="middle">7</text></g>
+  <text x="86" y="1026" class="ct">Write in one transaction, then go live</text>
+  <text x="60" y="1048" class="cs">Parsing, splitting and embedding run outside any transaction. The write re-checks the version still exists and replaces chunks left by an interrupted attempt, so a retry is safe.</text>
+
+  <!-- parent_chunks table -->
+  <rect x="60" y="1064" width="420" height="184" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <path d="M60,1094 V1074 a10,10 0 0 1 10,-10 H470 a10,10 0 0 1 10,10 V1094 Z" fill="#f1f5f9"/>
+  <text x="76" y="1084" class="monob">docent.parent_chunks</text>
+  <text x="464" y="1084" class="chips" text-anchor="end">one row per parent</text>
+  <text x="76" y="1116" class="mono">content</text><text x="170" y="1116" class="cs">parent text, sent to the LLM as written</text>
+  <text x="76" y="1138" class="mono">tsv</text><text x="170" y="1138" class="mono" style="font-size:11px">generated: to_tsvector('english', content)</text>
+  <text x="76" y="1160" class="mono">doc_len</text><text x="170" y="1160" class="cs">token count, for BM25 length scoring</text>
+  <text x="76" y="1182" class="mono">active</text><text x="170" y="1182" class="cs">false on insert</text>
+  <rect x="76" y="1198" width="388" height="34" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="90" y="1220" class="chipt">GIN index on tsv <tspan class="chips">· WHERE active · BM25 keyword search</tspan></text>
+
+  <!-- child_chunks table -->
+  <rect x="500" y="1064" width="420" height="184" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <path d="M500,1094 V1074 a10,10 0 0 1 10,-10 H910 a10,10 0 0 1 10,10 V1094 Z" fill="#f1f5f9"/>
+  <text x="516" y="1084" class="monob">docent.child_chunks</text>
+  <text x="904" y="1084" class="chips" text-anchor="end">one row per child</text>
+  <text x="516" y="1116" class="mono">content</text><text x="610" y="1116" class="cs">child text, exactly what was embedded</text>
+  <text x="516" y="1138" class="mono">parent_id</text><text x="610" y="1138" class="cs">→ its row in parent_chunks</text>
+  <text x="516" y="1160" class="mono">embedding</text><text x="610" y="1160" class="mono">vector(384)</text>
+  <text x="516" y="1182" class="mono">active</text><text x="610" y="1182" class="cs">false on insert</text>
+  <rect x="516" y="1198" width="388" height="34" rx="8" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="530" y="1220" class="chipt">HNSW index on embedding <tspan class="chips">· cosine · WHERE active</tspan></text>
+  <line x1="500" y1="1134" x2="484" y2="1134" stroke="#64748b" stroke-width="1.6" marker-end="url(#ak)"/>
+
+  <!-- version lifecycle -->
+  <text x="956" y="1078" class="bt">Version status <tspan class="mono" dx="4">document_versions.status</tspan></text>
+  <path d="M1100,1118 C1100,1096 994,1096 994,1114" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <text x="1128" y="1104" class="pill" style="fill:#b91c1c">retry with backoff</text>
+
+  <rect x="956" y="1118" width="76" height="30" rx="8" fill="#fff7ed" stroke="#fdba74"/><text x="994" y="1138" class="chipt" text-anchor="middle">queued</text>
+  <line x1="1034" y1="1133" x2="1058" y2="1133" stroke="#ea580c" stroke-width="2" marker-end="url(#ao)"/>
+  <rect x="1062" y="1118" width="108" height="30" rx="8" fill="#fff7ed" stroke="#fdba74"/><text x="1116" y="1138" class="chipt" text-anchor="middle">processing</text>
+  <line x1="1172" y1="1133" x2="1196" y2="1133" stroke="#ea580c" stroke-width="2" marker-end="url(#ao)"/>
+  <rect x="1200" y="1118" width="76" height="30" rx="8" fill="#fff7ed" stroke="#fdba74"/><text x="1238" y="1138" class="chipt" text-anchor="middle">ready</text>
+  <line x1="1278" y1="1133" x2="1306" y2="1133" stroke="#ea580c" stroke-width="2" marker-end="url(#ao)"/>
+  <text x="1292" y="1112" class="pill" style="fill:#9a3412" text-anchor="middle">if newer</text>
+  <rect x="1310" y="1118" width="230" height="30" rx="8" fill="#ea580c"/><text x="1425" y="1138" class="chipt" style="fill:#ffffff" text-anchor="middle">becomes the current version</text>
+  <text x="1310" y="1168" class="lbl">active flips in the same transaction:</text>
+  <text x="1310" y="1184" class="lbl">new chunks on, old chunks off</text>
+
+  <line x1="1116" y1="1150" x2="1116" y2="1174" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <rect x="1072" y="1178" width="88" height="28" rx="8" fill="#fef2f2" stroke="#fca5a5"/><text x="1116" y="1197" class="chipt" style="fill:#b91c1c" text-anchor="middle">failed</text>
+  <text x="956" y="1186" class="lbl" text-anchor="start">unparseable,</text>
+  <text x="956" y="1202" class="lbl">or out of attempts</text>
+
+  <rect x="956" y="1218" width="584" height="52" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="956" y="1218" width="4" height="52" rx="2" fill="#ea580c"/>
+  <text x="972" y="1239" class="step">Chat keeps answering from the previous version until the new one is promoted.</text>
+  <text x="972" y="1258" class="step">If the new version fails, nothing is promoted: the previous version stays current.</text>
+
+  <text x="60" y="1272" class="src">ingest.py · _write() · mark_failed() · library.py · promote_if_newer() · refresh_active()</text>
+</svg>
