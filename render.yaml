@@ -1,0 +1,46 @@
+# Render Blueprint: the Docent API + in-process ingestion worker on the free plan.
+# Render dashboard -> New -> Blueprint -> pick this repo. Values marked
+# `sync: false` are asked for once in the dashboard (they are secrets or
+# depend on your own Supabase / Vercel setup). See docs/DEPLOY.md.
+services:
+  - type: web
+    name: docent-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: docent serve-all
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: prod
+      - key: AUTH_MODE
+        value: supabase
+      - key: INGEST_INLINE
+        value: "true"
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
